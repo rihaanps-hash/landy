@@ -1,0 +1,81 @@
+"""Pure-logic checks that do not require Earth Engine credentials."""
+
+import unittest
+from datetime import date
+
+from app import anomaly, dates, geo
+
+
+class DateTests(unittest.TestCase):
+    def test_months_in_range(self):
+        self.assertEqual(
+            dates.months_in_range(date(2025, 11, 20), date(2026, 2, 4)),
+            [1, 2, 11, 12],
+        )
+
+    def test_compare_months_uses_same_months_each_year(self):
+        pairs = dates.compare_months(date(2024, 6, 1), date(2024, 9, 30))
+        self.assertTrue(all(month in (6, 7, 8, 9) for _, month in pairs))
+        self.assertIn((2022, 7), pairs)
+
+    def test_partial_month(self):
+        self.assertTrue(dates.is_partial_month(2025, 9, date(2025, 9, 15)))
+        self.assertFalse(dates.is_partial_month(2025, 9, date(2025, 9, 30)))
+
+    def test_clamp_to_sentinel_start(self):
+        start, end, notes = dates.clamp_range(date(2010, 1, 1), date(2018, 1, 1))
+        self.assertEqual(start, date(2017, 1, 1))
+        self.assertTrue(notes)
+
+
+class GeometryTests(unittest.TestCase):
+    def test_area_and_centroid(self):
+        geometry = {
+            "type": "Polygon",
+            "coordinates": [
+                [
+                    [78.4, 17.3],
+                    [78.5, 17.3],
+                    [78.5, 17.4],
+                    [78.4, 17.4],
+                    [78.4, 17.3],
+                ]
+            ],
+        }
+        area = geo.approximate_area_ha(geometry)
+        self.assertGreater(area, 9_000)
+        self.assertLess(area, 14_000)
+        lon, lat = geo.centroid_latlon(geometry)
+        self.assertAlmostEqual(lat, 17.34, places=2)
+        self.assertAlmostEqual(lon, 78.44, places=2)
+
+    def test_invalid_geometry(self):
+        with self.assertRaises(Exception):
+            geo.validate_geometry({"type": "Point", "coordinates": [78, 17]})
+
+
+class AnomalyTests(unittest.TestCase):
+    def test_insufficient_data_never_produces_a_label(self):
+        rows = [
+            {
+                "year": 2025,
+                "month": 6,
+                "is_current": True,
+                "ndvi": 0.3,
+                "evi": 0.4,
+                "rainfall_mm": 100,
+                "valid_fraction": 0.5,
+                "ndvi_z": None,
+                "evi_z": None,
+                "trend_slope": None,
+                "rainfall_z": None,
+            }
+        ]
+        result = anomaly.evaluate(rows)
+        self.assertEqual(result["level"], "insufficient")
+        self.assertEqual(result["label"], "Insufficient data")
+        self.assertIn("at least", result["explanation"])
+
+
+if __name__ == "__main__":
+    unittest.main()

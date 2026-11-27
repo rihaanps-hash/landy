@@ -1,0 +1,88 @@
+"""Date and season helpers.
+
+The dashboard compares like-with-like: the months selected in the current
+period are compared with the same months in earlier years.
+"""
+
+from __future__ import annotations
+
+from datetime import date, timedelta
+
+SENTINEL_START = date(2017, 1, 1)  # Sentinel-2A SR harmonized record starts in 2017
+
+
+def parse_iso_date(value: str) -> date:
+    try:
+        return date.fromisoformat(value.strip()[:10])
+    except (AttributeError, ValueError) as exc:
+        raise ValueError(f"Expected a date in YYYY-MM-DD form, got {value!r}") from exc
+
+
+def month_start(year: int, month: int) -> date:
+    return date(year, month, 1)
+
+
+def next_month_start(year: int, month: int) -> date:
+    return date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
+
+
+def months_in_range(start: date, end: date) -> list[int]:
+    """Return the distinct calendar months covered by a date range."""
+    months: list[int] = []
+    cursor = month_start(start.year, start.month)
+    last = month_start(end.year, end.month)
+    while cursor <= last:
+        if cursor.month not in months:
+            months.append(cursor.month)
+        cursor = next_month_start(cursor.year, cursor.month)
+    return sorted(months)
+
+
+def season_months(start: date, end: date) -> list[tuple[int, int]]:
+    """All (year, month) pairs whose monthly window intersects the range."""
+    result: list[tuple[int, int]] = []
+    cursor = month_start(start.year, start.month)
+    last = month_start(end.year, end.month)
+    while cursor <= last:
+        result.append((cursor.year, cursor.month))
+        cursor = next_month_start(cursor.year, cursor.month)
+    return result
+
+
+def compare_months(start: date, end: date) -> list[tuple[int, int]]:
+    """Same calendar months across every year with Sentinel-2 coverage."""
+    wanted = months_in_range(start, end)
+    today = date.today()
+    result: list[tuple[int, int]] = []
+    for year in range(SENTINEL_START.year, today.year + 1):
+        for month in wanted:
+            if date(year, month, 1) <= month_start(today.year, today.month):
+                result.append((year, month))
+    return result
+
+
+def is_partial_month(year: int, month: int, end: date) -> bool:
+    """True when the requested range ends before the end of that month."""
+    last_day = next_month_start(year, month) - timedelta(days=1)
+    return end < last_day
+
+
+def clamp_range(start: date, end: date) -> tuple[date, date, list[str]]:
+    """Clamp to available history and today, returning readable notes."""
+    notes: list[str] = []
+    if start < SENTINEL_START:
+        start = SENTINEL_START
+        notes.append("Start date was clamped to 2017-01-01, the start of the Sentinel-2 record used here.")
+    today = date.today()
+    if end > today:
+        end = today
+        notes.append("End date was clamped to today; no future observations exist yet.")
+    if end < start:
+        raise ValueError("End date must be on or after the start date.")
+    if (end - start).days < 27:
+        notes.append("The selected window is shorter than one month; monthly medians may be sparse.")
+    return start, end, notes
+
+
+def iso(value: date) -> str:
+    return value.isoformat()
