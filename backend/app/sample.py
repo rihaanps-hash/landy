@@ -18,6 +18,10 @@ from .confidence import imagery_confidence
 from .dates import is_partial_month, month_start, season_months
 from .geo import approximate_area_ha, centroid_latlon, validate_geometry
 
+# Stable id so every serverless instance seeds the same sample parcel. Without
+# this, a request routed to another instance would not find the parcel.
+SAMPLE_PARCEL_ID = "sample-parcel-warangal"
+
 SAMPLE_NOTICE = (
     "Earth Engine is not configured, so this screen shows clearly labelled SAMPLE data. "
     "Configure EE_PROJECT_ID, enable the Earth Engine API and authenticate the backend to "

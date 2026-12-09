@@ -168,9 +168,10 @@ def create_parcel(
     centroid: tuple[float, float] | None,
     notes: str = "",
     source: str = "drawn",
+    parcel_id: str | None = None,
 ) -> dict:
     init_db()
-    parcel_id = new_id()
+    parcel_id = parcel_id or new_id()
     timestamp = now_iso()
     lat, lon = centroid if centroid else (None, None)
     with connect() as connection:

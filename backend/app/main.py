@@ -67,6 +67,7 @@ def startup() -> None:
                 "Engine setup. Edit or delete it at any time."
             ),
             source="sample",
+            parcel_id=sample_data.SAMPLE_PARCEL_ID,
         )
 
 
