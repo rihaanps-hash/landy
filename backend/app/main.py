@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -101,7 +102,11 @@ def get_status() -> dict:
     result = status()
     result["mode"] = "live" if result.get("configured") else "sample"
     result["sample_data"] = not result.get("configured")
-    result["storage"] = "local SQLite + local uploads"
+    result["storage"] = (
+        "temporary serverless disk (not durable)"
+        if os.environ.get("VERCEL")
+        else "local SQLite + local uploads"
+    )
     return result
 
 

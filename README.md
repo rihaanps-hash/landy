@@ -129,7 +129,7 @@ $env:PYTHONPATH='backend'; python -m unittest discover -s backend/tests -v
 5. Authenticate the backend. For local development, Application Default Credentials work:
 
    ```powershell
-   earthengine-cli authenticate
+   earthengine authenticate
    ```
 
    For a headless/serverless deployment, create a service account with Earth Engine access and
