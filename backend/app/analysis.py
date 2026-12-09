@@ -6,6 +6,7 @@ from typing import Any
 
 from . import anomaly, rainfall, sentinel
 from .config import settings
+from .sources import DATA_SOURCES as CATALOGUE_SOURCES
 from .dates import (
     clamp_range,
     compare_months,
@@ -19,31 +20,7 @@ from .ee_client import initialize
 from .errors import DataUnavailableError, LandyError
 from .geo import analysis_scale, approximate_area_ha, centroid_latlon, validate_geometry
 
-DATA_SOURCES = [
-    {
-        "name": "Sentinel-2 L2A surface reflectance (harmonized)",
-        "collection": "COPERNICUS/S2_SR_HARMONIZED",
-        "url": "https://developers.google.com/earth-engine/datasets/catalog/COPERNICUS_S2_SR_HARMONIZED",
-        "detail": "Cloud-masked 10 m reflectance; NDVI and EVI; 2017 onward.",
-    },
-    {
-        "name": "CHIRPS v3 daily rainfall",
-        "collection": "UCSB-CHC/CHIRPS/V3/DAILY_SAT",
-        "url": "https://developers.google.com/earth-engine/datasets/catalog/UCSB-CHC_CHIRPS_V3_DAILY_SAT",
-        "detail": "About 5.6 km resolution; regional rainfall context only.",
-    },
-    {
-        "name": "FAO GAUL 2025 level 1",
-        "collection": "FAO/GAUL_SIMPLIFIED_500m/2025/level1",
-        "url": "https://developers.google.com/earth-engine/datasets/catalog/FAO_GAUL_SIMPLIFIED_500m_2025_level1",
-        "detail": "Simplified 500 m state boundaries; not property boundaries.",
-    },
-    {
-        "name": "FAO GAUL 2025 level 2",
-        "collection": "FAO/GAUL_SIMPLIFIED_500m/2025/level2",
-        "url": "https://developers.google.com/earth-engine/datasets/catalog/FAO_GAUL_SIMPLIFIED_500m_2025_level2",
-        "detail": "Simplified 500 m district boundaries; not property boundaries.",
-    },
+DATA_SOURCES = CATALOGUE_SOURCES + [
     {
         "name": "UNCCD SDG 15.3.1 guidance",
         "collection": None,

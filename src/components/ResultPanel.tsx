@@ -33,6 +33,12 @@ export default function ResultPanel({ analysis, onExportCsv, onExportReport, onA
   const current = analysis.measured.records.filter((row) => row.is_current);
   return (
     <div className="result-panel">
+      {analysis.sample && (
+        <div className="sample-note" role="status">
+          <strong>Sample data</strong>
+          <span>{analysis.sample_notice || 'Earth Engine is not configured, so this result is clearly labelled sample data.'}</span>
+        </div>
+      )}
       <div className={`signal-banner ${signalClass(analysis.experimental.level)}`}>
         <span className="eyebrow">Experimental signal</span>
         <strong>{analysis.experimental.label}</strong>

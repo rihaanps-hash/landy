@@ -31,3 +31,9 @@ Thumbs.db
 
 # Exported reports from local runs
 exports/
+
+# Private local data: SQLite database and uploaded field photos
+backend/data/
+data/
+
+.vercel

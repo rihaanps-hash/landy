@@ -36,15 +36,44 @@ def _env_float(name: str, default: float) -> float:
         return default
 
 
+def _env_bool(name: str, default: bool) -> bool:
+    value = os.getenv(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
 class Settings:
     """Read environment variables once at import time."""
 
     ee_project_id: str = os.getenv("EE_PROJECT_ID", "").strip()
-    ee_high_volume: bool = os.getenv("EE_HIGH_VOLUME", "false").strip().lower() in {
-        "1",
-        "true",
-        "yes",
-    }
+    ee_high_volume: bool = _env_bool("EE_HIGH_VOLUME", False)
+    # Service-account credentials for headless/serverless deployments. The JSON
+    # must be supplied through the host's secret store, never committed.
+    ee_service_account: str = os.getenv("EE_SERVICE_ACCOUNT", "").strip()
+    ee_credentials_file: str = os.getenv("EE_CREDENTIALS_FILE", "").strip()
+    ee_credentials_json: str = os.getenv("EE_CREDENTIALS_JSON", "").strip()
+
+    # Optional comparison layer. No asset id is assumed; when unset the layer is
+    # reported as "not configured" instead of substituting another dataset.
+    gnw_alerts_asset: str = os.getenv("GNW_ALERTS_ASSET", "").strip()
+
+    # Open-Meteo is optional and subject to its noncommercial-use terms.
+    open_meteo_enabled: bool = _env_bool("OPEN_METEO_ENABLED", True)
+    open_meteo_timeout: int = _env_int("OPEN_METEO_TIMEOUT", 12)
+    soil_timeout: int = _env_int("SOIL_TIMEOUT", 10)
+
+    # Local, git-ignored storage for parcels, notebooks, photos and reports.
+    # Vercel's filesystem is read-only except /tmp, so serverless deployments
+    # fall back to a temporary directory. Use external durable storage for
+    # data that must survive a cold start or run on more than one instance.
+    data_dir: Path = Path(
+        os.getenv(
+            "LANDY_DATA_DIR",
+            "/tmp/landy" if os.getenv("VERCEL") else str(BACKEND_DIR / "data"),
+        )
+    )
+    max_upload_bytes: int = _env_int("MAX_UPLOAD_BYTES", 8_000_000)
 
     # Prototype thresholds. These are documented in the UI and are not
     # calibrated validation thresholds.
@@ -62,6 +91,14 @@ class Settings:
         ).split(",")
         if origin.strip()
     ]
+
+    @property
+    def upload_dir(self) -> Path:
+        return self.data_dir / "uploads"
+
+    @property
+    def db_path(self) -> Path:
+        return self.data_dir / "landy.db"
 
 
 settings = Settings()

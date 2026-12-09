@@ -57,7 +57,7 @@ export default function FieldOverview({ analysis, selectedArea, areaShare }: Pro
           value={areaHa === null ? '—' : formatNumber(areaHa, 1)}
           unit="Ha"
           progress={areaShare}
-          unavailable={areaShare === null ? 'Select an area' : undefined}
+          unavailable={areaHa === null ? 'Select an area' : undefined}
         />
         <Metric label="Avg Temperature" value="—" unit="°C" unavailable="No temperature dataset configured" />
         <Metric label="Acidity Index" value="—" unavailable="No soil pH dataset configured" />

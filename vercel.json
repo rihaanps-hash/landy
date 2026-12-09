@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "fastapi",
+  "buildCommand": "npm install && npm run build",
+  "functions": {
+    "main.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{node_modules/**,src/**,backend/tests/**,.git/**,exports/**,data/**,backend/data/**}"
+    }
+  }
+}

@@ -1,7 +1,19 @@
-import type { Analysis, Boundaries, EeStatus, LayerName, SidebarView } from '../types';
+import type {
+  Analysis,
+  Boundaries,
+  EeStatus,
+  LayerName,
+  Parcel,
+  SelectedArea,
+  SidebarView,
+} from '../types';
 import { apiUrl } from '../api/client';
 import { formatDate, formatNumber, signalClass } from '../lib/format';
 import ResultPanel from './ResultPanel';
+import ParcelsPanel from './ParcelsPanel';
+import NotebookPanel from './NotebookPanel';
+import ReportsPanel from './ReportsPanel';
+import RestorationPanel from './RestorationPanel';
 import { CloseIcon } from './Icons';
 
 interface Props {
@@ -17,6 +29,15 @@ interface Props {
   onAnalyze: () => void;
   onExportCsv: () => void;
   onExportReport: () => void;
+  parcels: Parcel[];
+  selectedParcel: Parcel | null;
+  selectedArea: SelectedArea | null;
+  loading: boolean;
+  onSelectParcel: (parcel: Parcel) => void;
+  onSaveParcel: (name: string) => Promise<void>;
+  onDeleteParcel: (parcel: Parcel) => Promise<void>;
+  onRefreshParcels: () => Promise<void>;
+  onNotify: (message: string) => void;
 }
 
 const LAYERS: { key: LayerName; label: string; description: string }[] = [
@@ -27,6 +48,10 @@ const LAYERS: { key: LayerName; label: string; description: string }[] = [
 ];
 
 const TITLES: Record<Exclude<SidebarView, 'dashboard'>, string> = {
+  parcels: 'My parcels',
+  notebook: 'Field notebook',
+  reports: 'Incident reports',
+  restoration: 'Restoration progress',
   layers: 'Map layers',
   analysis: 'Analysis results',
   history: 'Session history',
@@ -53,10 +78,43 @@ export default function OverlayPanel(props: Props) {
           />
         )}
 
+        {view === 'parcels' && (
+          <ParcelsPanel
+            parcels={props.parcels}
+            selectedParcel={props.selectedParcel}
+            selectedArea={props.selectedArea}
+            analysis={props.analysis}
+            loading={props.loading}
+            onSelect={props.onSelectParcel}
+            onSaveArea={props.onSaveParcel}
+            onDelete={props.onDeleteParcel}
+            onRefresh={props.onRefreshParcels}
+            onNotify={props.onNotify}
+          />
+        )}
+
+        {view === 'notebook' && (
+          <NotebookPanel parcel={props.selectedParcel} onNotify={props.onNotify} />
+        )}
+
+        {view === 'reports' && (
+          <ReportsPanel parcel={props.selectedParcel} onNotify={props.onNotify} />
+        )}
+
+        {view === 'restoration' && (
+          <RestorationPanel parcel={props.selectedParcel} onNotify={props.onNotify} />
+        )}
+
         {view === 'layers' && (
           <div className="layers-list">
             {!props.analysis && (
               <p className="empty-state">Run an analysis to generate real Earth Engine map layers.</p>
+            )}
+            {props.analysis?.sample && (
+              <p className="panel-footnote warning-text">
+                Sample mode does not fabricate satellite map tiles. Layers become available when Earth
+                Engine is configured.
+              </p>
             )}
             {LAYERS.map((layer) => {
               const available = Boolean(props.analysis?.map_layers[layer.key]);
@@ -72,7 +130,7 @@ export default function OverlayPanel(props: Props) {
                   <span>
                     <strong>{layer.label}</strong>
                     <small>{layer.description}</small>
-                    {!available && <small>Unavailable until analysis completes</small>}
+                    {!available && <small>Unavailable until a live analysis completes</small>}
                   </span>
                 </label>
               );
@@ -102,6 +160,7 @@ export default function OverlayPanel(props: Props) {
                 <strong>{item.area.name}</strong>
                 <span>{formatNumber(item.area.area_ha, 1)} ha · {item.range.effective.start} to {item.range.effective.end}</span>
                 <span className={`chip ${signalClass(item.experimental.level)}`}>{item.experimental.label}</span>
+                {item.sample && <span className="chip">SAMPLE</span>}
               </button>
             ))}
           </div>
@@ -110,7 +169,7 @@ export default function OverlayPanel(props: Props) {
         {view === 'settings' && (
           <div className="settings-panel">
             <div className={`setup-state ${props.status?.configured ? 'is-ready' : 'is-offline'}`}>
-              <strong>{props.status?.configured ? 'Earth Engine connected' : 'Earth Engine not configured'}</strong>
+              <strong>{props.status?.configured ? 'Earth Engine connected' : 'Sample data mode'}</strong>
               <p>{props.status?.message || 'Checking local status…'}</p>
             </div>
             <h3>Local setup</h3>
@@ -122,10 +181,13 @@ export default function OverlayPanel(props: Props) {
               <div><dt>Frontend API URL</dt><dd>{apiUrl('/api/status')}</dd></div>
               <div><dt>EE project ID</dt><dd>{props.status?.project_id || 'Not set'}</dd></div>
               <div><dt>Credentials file present</dt><dd>{props.status?.credentials_file_present ? 'Yes' : 'No'}</dd></div>
+              <div><dt>Service account</dt><dd>{props.status?.service_account_configured ? 'Configured' : 'Not configured'}</dd></div>
+              <div><dt>Storage</dt><dd>{props.status?.storage || 'Local SQLite + uploads'}</dd></div>
             </dl>
             <p className="panel-footnote">
-              Credentials stay in the local backend environment. They are never sent to the
-              browser, stored in source control, or shown in this panel.
+              Credentials stay in the backend environment. They are never sent to the browser,
+              stored in source control, or shown in this panel. Saved parcels, field notes,
+              photos and reports are private to this local instance.
             </p>
             <h3>Datasets used</h3>
             <ul className="plain-list">

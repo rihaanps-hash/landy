@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import L, { type Map as LeafletMap } from 'leaflet';
 
-import { apiGet, apiPost } from './api/client';
+import { apiDelete, apiGet, apiPost } from './api/client';
 import type {
   Analysis,
   Boundaries,
   EeStatus,
   LayerName,
+  Parcel,
   PolygonGeometry,
   SelectedArea,
   SidebarView,
@@ -21,6 +22,7 @@ import FieldOverview from './components/FieldOverview';
 import MapPanel from './components/MapPanel';
 import NdviLegend from './components/NdviLegend';
 import OverlayPanel from './components/OverlayPanel';
+import ReportView from './components/ReportView';
 import Showcase from './components/Showcase';
 import Sidebar from './components/Sidebar';
 import SubSurface from './components/SubSurface';
@@ -37,9 +39,16 @@ function readableError(error: unknown): string {
   return error instanceof Error ? error.message : 'Something went wrong while retrieving data.';
 }
 
+function reportTokenFromHash(): string | null {
+  const match = window.location.hash.match(/^#report\/([A-Za-z0-9_-]+)$/);
+  return match ? match[1] : null;
+}
+
 export default function App() {
   const [status, setStatus] = useState<EeStatus | null>(null);
   const [boundaries, setBoundaries] = useState<Boundaries | null>(null);
+  const [parcels, setParcels] = useState<Parcel[]>([]);
+  const [selectedParcel, setSelectedParcel] = useState<Parcel | null>(null);
   const [selectedArea, setSelectedArea] = useState<SelectedArea | null>(null);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [history, setHistory] = useState<Analysis[]>([]);
@@ -52,15 +61,29 @@ export default function App() {
   const [search, setSearch] = useState('');
   const [startDate, setEndDateRaw] = useState(() => defaultDates()[0]);
   const [endDate, setEndDate] = useState(() => defaultDates()[1]);
+  const [reportToken, setReportToken] = useState<string | null>(() => reportTokenFromHash());
   const mapRef = useRef<LeafletMap | null>(null);
+
+  useEffect(() => {
+    function syncHash() {
+      setReportToken(reportTokenFromHash());
+    }
+    window.addEventListener('hashchange', syncHash);
+    return () => window.removeEventListener('hashchange', syncHash);
+  }, []);
 
   useEffect(() => {
     let active = true;
     (async () => {
       try {
-        const eeStatus = await apiGet<EeStatus>('/api/status');
+        const [eeStatus, parcelPayload] = await Promise.all([
+          apiGet<EeStatus>('/api/status'),
+          apiGet<{ parcels: Parcel[] }>('/api/parcels'),
+        ]);
         if (!active) return;
         setStatus(eeStatus);
+        setParcels(parcelPayload.parcels);
+
         if (eeStatus.configured) {
           const result = await apiGet<Boundaries>('/api/boundaries');
           if (!active) return;
@@ -70,6 +93,22 @@ export default function App() {
             source: 'state',
             geometry: result.state.geometry as PolygonGeometry,
           });
+        } else {
+          const fallback =
+            parcelPayload.parcels.find((parcel) => parcel.source === 'sample') ||
+            parcelPayload.parcels[0] ||
+            null;
+          if (fallback) {
+            setSelectedParcel(fallback);
+            setSelectedArea({
+              name: fallback.name,
+              source: 'parcel',
+              geometry: fallback.geometry,
+            });
+            // Make the sample-mode dashboard useful immediately: load the
+            // clearly labelled sample monitoring result for the seeded parcel.
+            await selectParcel(fallback);
+          }
         }
       } catch (cause) {
         if (active) setError(readableError(cause));
@@ -93,22 +132,78 @@ export default function App() {
     return stateArea > 0 ? Math.min(1, area / stateArea) : null;
   }, [boundaries, selectedArea]);
 
-  async function analyze() {
-    if (!status?.configured) {
-      setNotice('Earth Engine is not configured. Follow the setup steps in README.md first.');
-      return;
+  async function refreshParcels(): Promise<Parcel[]> {
+    const payload = await apiGet<{ parcels: Parcel[] }>('/api/parcels');
+    setParcels(payload.parcels);
+    setSelectedParcel((current) =>
+      current ? payload.parcels.find((parcel) => parcel.id === current.id) || null : null,
+    );
+    return payload.parcels;
+  }
+
+  async function selectParcel(parcel: Parcel) {
+    setSelectedParcel(parcel);
+    setSelectedArea({ name: parcel.name, source: 'parcel', geometry: parcel.geometry });
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await apiGet<Analysis>(
+        `/api/parcels/${parcel.id}/monitor?start=${startDate}&end=${endDate}`,
+      );
+      setAnalysis(result);
+      setHistory((previous) => [result, ...previous].slice(0, 10));
+      setActiveLayer('true_color');
+      if (result.parcel) setSelectedParcel(result.parcel);
+      await refreshParcels();
+    } catch (cause) {
+      setError(readableError(cause));
+    } finally {
+      setLoading(false);
     }
+  }
+
+  async function saveCurrentArea(name: string) {
+    if (!selectedArea) return;
+    try {
+      const parcel = await apiPost<Parcel>('/api/parcels', {
+        name,
+        geometry: selectedArea.geometry,
+        notes: '',
+        source: selectedArea.source === 'parcel' ? 'drawn' : selectedArea.source,
+      });
+      setParcels((previous) => [parcel, ...previous]);
+      setSelectedParcel(parcel);
+      setNotice(`Saved “${parcel.name}”. Check imagery from the parcel list.`);
+    } catch (cause) {
+      setNotice(readableError(cause));
+    }
+  }
+
+  async function deleteParcel(parcel: Parcel) {
+    try {
+      await apiDelete(`/api/parcels/${parcel.id}`);
+      setParcels((previous) => previous.filter((item) => item.id !== parcel.id));
+      if (selectedParcel?.id === parcel.id) {
+        setSelectedParcel(null);
+        setSelectedArea(null);
+        if (analysis?.parcel_id === parcel.id) setAnalysis(null);
+      }
+      setNotice(`Deleted “${parcel.name}” and its local records.`);
+    } catch (cause) {
+      setNotice(readableError(cause));
+    }
+  }
+
+  async function analyze() {
     let area = selectedArea;
-    if (!area && boundaries) {
-      area = {
-        name: boundaries.state.name,
-        source: 'state',
-        geometry: boundaries.state.geometry as PolygonGeometry,
-      };
+    if (!area && parcels.length > 0) {
+      const fallback = parcels[0];
+      area = { name: fallback.name, source: 'parcel', geometry: fallback.geometry };
+      setSelectedParcel(fallback);
       setSelectedArea(area);
     }
     if (!area) {
-      setNotice('Select a district or draw an area first.');
+      setNotice('Select a district or draw an area first, or create a parcel.');
       return;
     }
     setLoading(true);
@@ -119,12 +214,15 @@ export default function App() {
         startDate,
         endDate,
         areaName: area.name,
+        parcelId: selectedParcel?.id,
       });
       setAnalysis(result);
       setHistory((previous) => [result, ...previous].slice(0, 10));
       setActiveLayer('true_color');
       setShowcase(false);
       setView('dashboard');
+      if (result.parcel) setSelectedParcel(result.parcel);
+      if (result.parcel_id) await refreshParcels();
     } catch (cause) {
       setError(readableError(cause));
     } finally {
@@ -132,26 +230,36 @@ export default function App() {
     }
   }
 
+  function chooseSearchArea(area: SelectedArea, message: string) {
+    setSelectedParcel(null);
+    setSelectedArea(area);
+    setNotice(message);
+  }
+
   function handleSearch() {
     const coordinates = parseCoordinateInput(search);
     if (coordinates) {
-      setSelectedArea({
-        name: `Coordinates ${coordinates[0].toFixed(3)}, ${coordinates[1].toFixed(3)}`,
-        source: 'search',
-        geometry: pointBox(coordinates[0], coordinates[1]),
-      });
-      setNotice('Area set to a small box around the coordinates. Draw a polygon for a precise area.');
+      chooseSearchArea(
+        {
+          name: `Coordinates ${coordinates[0].toFixed(3)}, ${coordinates[1].toFixed(3)}`,
+          source: 'search',
+          geometry: pointBox(coordinates[0], coordinates[1]),
+        },
+        'Area set to a small box around the coordinates. Draw a polygon for a precise area.',
+      );
       return;
     }
     const query = search.trim().toLocaleLowerCase();
     const district = boundaries?.districts.find((item) => item.name.toLocaleLowerCase().includes(query));
     if (district) {
-      setSelectedArea({
-        name: district.name,
-        source: 'district',
-        geometry: district.geometry as PolygonGeometry,
-      });
-      setNotice(`Selected ${district.name}.`);
+      chooseSearchArea(
+        {
+          name: district.name,
+          source: 'district',
+          geometry: district.geometry as PolygonGeometry,
+        },
+        `Selected ${district.name}.`,
+      );
       return;
     }
     setNotice('No district matched. Use the district selector or enter coordinates as “lat, lon”.');
@@ -175,6 +283,18 @@ export default function App() {
   }
 
   const overlayView = view !== 'dashboard' && !showcase ? view : null;
+
+  if (reportToken) {
+    return (
+      <ReportView
+        token={reportToken}
+        onClose={() => {
+          window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+          setReportToken(null);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="app-shell">
@@ -206,12 +326,13 @@ export default function App() {
           <Showcase status={status} onOpenDashboard={() => setShowcase(false)} />
         ) : (
           <div className="dashboard-stage">
-            {!status?.configured && (
-              <div className="setup-banner" role="status">
-                <strong>Earth Engine setup required.</strong>
+            {status && !status.configured && (
+              <div className="setup-banner sample-banner" role="status">
+                <strong>Sample data mode.</strong>
                 <span>
-                  No imagery or metrics are shown until the local backend is connected. See README.md
-                  for Cloud project, authentication and EE_PROJECT_ID steps.
+                  Earth Engine is not configured, so monitoring values are clearly labelled sample data.
+                  Saved parcels, the field notebook, photos, reports and restoration tracking work now.
+                  See README.md for the Cloud project, authentication and EE_PROJECT_ID steps.
                 </span>
               </div>
             )}
@@ -225,10 +346,12 @@ export default function App() {
               boundaries={boundaries}
               selectedArea={selectedArea}
               onSelectArea={(area) => {
+                setSelectedParcel(null);
                 setSelectedArea(area);
                 setNotice(`${area.name} selected. Run an analysis to retrieve data.`);
               }}
               onClearArea={() => {
+                setSelectedParcel(null);
                 setSelectedArea(null);
                 setNotice('Area selection cleared.');
               }}
@@ -282,6 +405,17 @@ export default function App() {
                 onAnalyze={analyze}
                 onExportCsv={() => analysis && downloadDataTable(analysis)}
                 onExportReport={() => analysis && downloadReport(analysis)}
+                parcels={parcels}
+                selectedParcel={selectedParcel}
+                selectedArea={selectedArea}
+                loading={loading}
+                onSelectParcel={(parcel) => void selectParcel(parcel)}
+                onSaveParcel={saveCurrentArea}
+                onDeleteParcel={deleteParcel}
+                onRefreshParcels={async () => {
+                  await refreshParcels();
+                }}
+                onNotify={setNotice}
               />
             )}
           </div>

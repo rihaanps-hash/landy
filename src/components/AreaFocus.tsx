@@ -39,7 +39,9 @@ export default function AreaFocus({ selectedArea, analysis }: Props) {
       onError={() => setImageFailed(true)}
     />
   ) : (
-    <div className="thumbnail-empty">No imagery yet — run an analysis</div>
+    <div className="thumbnail-empty">
+      {analysis ? 'No imagery tile is available for this result' : 'No imagery yet — run an analysis'}
+    </div>
   );
 
   return (

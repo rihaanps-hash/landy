@@ -1,109 +1,94 @@
-# LANDY — Telangana land monitoring prototype
+# LANDY — parcel land monitoring prototype
 
-A local, experimental land-monitoring prototype for Telangana, India. It pairs a project
-showcase with an interactive dashboard that retrieves **live Google Earth Engine data** for a
-district or a user-drawn area of interest.
+LANDY is a land-monitoring workspace for farmers and landowners. It keeps multiple saved
+parcels, retrieves satellite and climate evidence for each one, and combines that evidence with
+a dated field notebook, photos, shareable incident reports and restoration tracking.
 
-> **This prototype cannot confirm land degradation.** It shows measured satellite and rainfall
-> evidence plus one clearly separated, unvalidated anomaly signal. A field check and local
-> knowledge are required before any decision.
+> **This prototype cannot confirm illegal activity or land degradation.** Satellite results are
+> signals for investigation, not proof. A field check and local knowledge are required before any
+> decision.
 
 ## What is implemented
 
-- **Showcase view** — purpose, the six-step monitoring cycle, limitations and linked data sources.
-- **Dashboard** — dark-glass desktop workspace with a Leaflet map, district selector, polygon
-  drawing, real Earth Engine tile layers, date ranges, monthly charts, an analysis/result panel,
-  session history and CSV/text export.
-- **Local FastAPI backend** — the only place that talks to Earth Engine. The browser never sees
-  credentials.
+- **Saved parcels** — draw a polygon, search by coordinates, or import GeoJSON/KML. Every parcel
+  keeps its own area, notes, monitoring history, notebook, photos, soil records and reports.
+- **Per-parcel monitoring** — Sentinel-2 true colour, NDVI and EVI; Dynamic World land-cover
+  composition and change; CHIRPS rainfall; ERA5-Land temperature and soil moisture; Hansen forest
+  change; NASA FIRMS fire detections; SRTM elevation/slope; modelled SoilGrids properties; and an
+  optional Open-Meteo forecast.
+- **New-imagery check** — compares the latest clear observation with the last date recorded for the
+  parcel. It reports image dates, observation counts, data gaps and a transparent confidence label.
+  It never promises daily captures.
+- **Field notebook** — dated notes, alert references and photo uploads for on-the-ground checks.
+- **Shareable reports** — a report page with the parcel boundary, before/after image dates, source
+  list, estimated affected area, confidence and field notes. Each report has a share link and is
+  labelled as a signal for investigation.
+- **Restoration tracking** — dated actions, targets, notes and photos for tree planting or other
+  restoration work, with change over time.
+- **Sample mode** — when Earth Engine credentials are absent, the app stays usable with a clearly
+  labelled sample parcel and sample monitoring payload. Sample values are marked everywhere and no
+  satellite tiles are fabricated.
 
-### Project structure
+The interface keeps the existing LANDY glass-panel design. New capabilities appear through the
+existing sidebar and overlay patterns rather than a redesign.
+
+## Project structure
 
 ```text
 landy/
+  main.py                 # Vercel FastAPI entrypoint; serves the built frontend
   backend/
     app/
-      main.py          # FastAPI endpoints: status, boundaries, analyze
-      config.py        # environment configuration and prototype thresholds
-      ee_client.py     # lazy Earth Engine init + status
-      ee_utils.py      # map id and number helpers
-      boundaries.py    # FAO GAUL 2025 field discovery (India / Telangana / districts)
-      sentinel.py      # collection queries, cloud filtering, composites, map layers
-      cloud_mask.py    # documented Sentinel-2 SCL mask
-      indices.py       # NDVI / EVI formulas and display parameters
-      rainfall.py      # CHIRPS monthly aggregation and band discovery
-      dates.py         # date ranges and same-season month comparison
-      geo.py           # geometry validation, approximate area, centroid
-      anomaly.py       # experimental Isolation Forest signal
-      analysis.py      # orchestration, evidence assembly, explanations
-      models.py        # request schema
+      main.py             # FastAPI routes: parcels, monitor, notebook, photos, soil,
+                          # reports, restoration, status and analysis
+      config.py           # environment configuration and prototype thresholds
+      ee_client.py        # lazy Earth Engine init (ADC or service account)
+      service.py          # live monitoring with labelled sample fallback
+      monitoring.py       # orchestrates each dataset section
+      store.py            # SQLite records and local photo files
+      reports.py          # shareable report builder
+      sample.py           # labelled sample monitoring payload
+      sources.py          # dataset catalogue shown in the interface
+      sentinel.py         # Sentinel-2 queries, cloud filtering, composites
+      imagery.py          # available observations, map tiles, image dates
+      landcover.py        # Dynamic World composition and change
+      climate.py          # ERA5-Land temperature and soil moisture
+      forest.py           # Hansen tree cover and loss
+      fire.py             # NASA FIRMS detections
+      soil.py             # SoilGrids REST properties
+      terrain.py          # SRTM elevation and slope
+      forecast.py         # Open-Meteo forecast
+      alerts.py           # optional Global Nature Watch comparison layer
+      kml.py              # GeoJSON/KML import validation
+      dates.py, geo.py, indices.py, cloud_mask.py, confidence.py, anomaly.py
     requirements.txt
   src/
-    App.tsx            # workspace state and views
-    api/client.ts      # local API calls
-    components/        # map, panels, showcase, sidebar, overlays
-    lib/               # geometry, dates/formatting, exports
-    styles.css         # design tokens + temporary visual design
+    App.tsx               # workspace state and views
+    api/client.ts         # API calls
+    components/           # map, panels, parcel/notebook/report/restoration views
+    lib/                  # geometry, dates/formatting, exports
+    styles.css            # existing design tokens plus new feature styles
   .env.example
-  .gitignore
+  vercel.json
+  requirements.txt        # Vercel installs these Python dependencies
 ```
 
 ## Requirements
 
 - Node.js 18+ and npm
 - Python 3.10+
-- A Google Cloud project with the Earth Engine API enabled and local Earth Engine credentials
+- Optional for live data: a Google Cloud project with the Earth Engine API enabled and Earth Engine
+  registered for noncommercial use
 
-## Local setup
-
-### 1. Create / choose a Google Cloud project
-
-1. In the [Google Cloud Console](https://console.cloud.google.com/), create or select a project.
-2. Enable the **Earth Engine API** for that project
-   ([direct link](https://console.cloud.google.com/apis/library/earthengine.googleapis.com)).
-3. Make sure Earth Engine access is approved for the project. Billing may be required by Google,
-   but this prototype does not create any cloud resources itself.
-
-### 2. Authenticate locally with the Earth Engine CLI
-
-In a terminal in the `landy` folder:
+## Run locally
 
 ```powershell
+npm install
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r backend\requirements.txt
-earthengine-cli authenticate
-```
-
-On macOS/Linux use `python3 -m venv .venv`, `source .venv/bin/activate` and
-`pip install -r backend/requirements.txt`.
-
-For a service account (store the key **outside** the repository):
-
-```powershell
-earthengine-cli authenticate service_account --credentials C:\path\to\your\key.json
-```
-
-Never place a key, token or credential file in `src/`, in screenshots, in chat, or in git.
-`.gitignore` already excludes `.env`, `credentials*.json`, `service-account*.json` and `*.pem`.
-
-### 3. Configure the project ID
-
-```powershell
 Copy-Item .env.example .env
 ```
-
-Edit `.env` and set:
-
-```ini
-EE_PROJECT_ID=your-cloud-project-id
-VITE_API_URL=http://localhost:8000
-```
-
-The backend calls `ee.Initialize(project=EE_PROJECT_ID)` lazily; the frontend only calls the
-local API. `.env` files are ignored by git.
-
-### 4. Start the app
 
 Terminal 1 — backend:
 
@@ -115,86 +100,147 @@ uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
 Terminal 2 — frontend:
 
 ```powershell
-npm install
 npm run dev
 ```
 
-Open <http://localhost:5173/landy/>. Check <http://localhost:8000/api/status> — it should report
-`configured: true`. If it does not, the dashboard shows setup instructions instead of fake data.
+Open <http://127.0.0.1:5173/>. The frontend calls `VITE_API_URL` (default
+`http://localhost:8000`). Without Earth Engine credentials, `/api/status` reports sample mode and the
+dashboard loads the seeded sample parcel automatically.
 
-Optional checks:
+Useful checks:
 
 ```powershell
+npm run typecheck
 npm run build
 $env:PYTHONPATH='backend'; python -m unittest discover -s backend/tests -v
 ```
 
-The tests cover only pure date/geometry/anomaly logic and need no Earth Engine credentials.
+## Live Earth Engine setup
 
-## Using the dashboard
+1. In the [Google Cloud Console](https://console.cloud.google.com/), create or select a project.
+2. Enable the **Earth Engine API** for that project.
+3. Register the project for Earth Engine noncommercial use and make sure it is approved.
+4. Set `EE_PROJECT_ID` in `.env`:
 
-1. Select a Telangana district from the map toolbar, search by district name or coordinates, or
-   use **Draw area** and click at least three corners, then **Finish area**.
-2. Choose a start and end date, then **Filter & analyze**. The default range is the previous
-   monsoon season (June–September).
-3. Switch true colour / NDVI / EVI / vegetation anomaly layers with the **Layers** sidebar button
-   or the map toolbar.
-4. Open **Analysis** for measured evidence, the unvalidated signal, data-quality notes and export
-   buttons. **History** lists analyses from the current session; **Settings** shows local setup.
+   ```ini
+   EE_PROJECT_ID=your-cloud-project-id
+   ```
 
-The map pin is placed at the approximate centre of the area. The status badge reflects the local
-Earth Engine connection, **not** real-time imagery. Imagery is labelled as the latest available
-clear observation; clouds and revisit timing can delay a usable image.
+5. Authenticate the backend. For local development, Application Default Credentials work:
+
+   ```powershell
+   earthengine-cli authenticate
+   ```
+
+   For a headless/serverless deployment, create a service account with Earth Engine access and
+   provide its key through an environment variable. Keep the key outside git:
+
+   ```ini
+   EE_SERVICE_ACCOUNT=landy-service@your-project.iam.gserviceaccount.com
+   EE_CREDENTIALS_JSON={"type":"service_account",...}
+   ```
+
+   `EE_CREDENTIALS_FILE` is also supported for a mounted key file. The browser never receives a
+   credential; only this backend talks to Earth Engine.
+
+6. Restart the backend and check <http://localhost:8000/api/status>. It should report
+   `configured: true` and `mode: "live"`.
+
+Live datasets depend on cloud cover and satellite revisit timing. "Latest image" always means the
+latest available clear observation, not a real-time or daily capture.
+
+## Deploy to Vercel
+
+The repository is configured for Vercel's FastAPI preset. `main.py` exposes the FastAPI app and
+calls `app.frontend("/", directory="dist")`, so Vercel builds the Vite frontend into `dist`, promotes
+those files to the CDN, and routes API traffic to the Python function.
+
+```powershell
+npx vercel --prod
+```
+
+Set these environment variables in the Vercel project (Settings → Environment Variables):
+
+| Variable | Purpose |
+| --- | --- |
+| `EE_PROJECT_ID` | Google Cloud project with the Earth Engine API enabled |
+| `EE_SERVICE_ACCOUNT` | Service-account email used by Earth Engine |
+| `EE_CREDENTIALS_JSON` | Full service-account JSON, stored as a Vercel secret |
+| `ALLOWED_ORIGINS` | Optional comma-separated origins if you use a separate frontend |
+
+`VITE_API_URL` can be left unset on Vercel: the built frontend calls `/api` on the same origin.
+
+### Serverless persistence caveat
+
+Vercel functions have an ephemeral filesystem. On Vercel, LANDY stores SQLite and uploaded photos
+under `/tmp/landy`, so saved parcels, notebook entries, photos and reports can disappear after a cold
+start or be split between instances. The app remains fully functional for demos and single-session
+use, but production use needs durable external storage (for example a hosted Postgres database and
+object storage) and a small storage adapter in `backend/app/store.py`. Set `LANDY_DATA_DIR` to a
+writable mounted path if you deploy on a host with persistent disk.
 
 ## Data and methods
 
-| Dataset | Earth Engine collection | Use |
+| Dataset | Source | Use |
 | --- | --- | --- |
-| Sentinel-2 L2A surface reflectance | `COPERNICUS/S2_SR_HARMONIZED` | True colour, NDVI, EVI, anomaly (2017 onward) |
-| CHIRPS v3 daily rainfall | `UCSB-CHC/CHIRPS/V3/DAILY_SAT` | Monthly and same-season rainfall context (~5.6 km) |
-| FAO GAUL 2025 level 1 | `FAO/GAUL_SIMPLIFIED_500m/2025/level1` | India/Telangana context |
-| FAO GAUL 2025 level 2 | `FAO/GAUL_SIMPLIFIED_500m/2025/level2` | Telangana districts |
+| Sentinel-2 L2A surface reflectance | `COPERNICUS/S2_SR_HARMONIZED` | True colour, NDVI, EVI, observation dates |
+| Dynamic World | `GOOGLE/DYNAMICWORLD/V1` | Land-cover fractions, probabilities and change |
+| CHIRPS v3 daily rainfall | `UCSB-CHC/CHIRPS/V3/DAILY_SAT` | Monthly regional rainfall context (~5.6 km) |
+| ERA5-Land | `ECMWF/ERA5_LAND/DAILY_AGGR` | Regional temperature and modelled soil moisture |
+| Hansen Global Forest Change | `UMD/hansen/global_forest_change_2023_v1_11` | Historical tree cover and annual loss |
+| NASA FIRMS VIIRS | `FIRMS` | Active-fire detections near the parcel |
+| SoilGrids | ISRIC REST API | Modelled pH, organic carbon, sand and clay (250 m) |
+| SRTM | `USGS/SRTMGL1_003` | Elevation and derived slope |
+| Open-Meteo | Open-Meteo API | Optional short-term forecast; noncommercial terms apply |
+| Global Nature Watch | Optional EE asset (`GNW_ALERTS_ASSET`) | Optional alert comparison, not enabled by default |
+| FAO GAUL 2025 | `FAO/GAUL_SIMPLIFIED_500m/2025/level1` and `level2` | Navigation boundaries only |
 
-- **Boundaries:** the backend inspects actual property values in the live collections to find
-  India, Telangana and the district name field; no names or codes are assumed. GAUL boundaries are
-  simplified (~500 m) and are **not** property boundaries. A drawn polygon is only an area of
-  interest, not an official survey.
-- **Cloud mask:** Sentinel-2 scene-classification classes 4, 5, 6 and 7 are kept; cloud shadows,
-  clouds, cirrus, snow and defective pixels are discarded. Images must also have at least
-  `MIN_VALID_FRACTION` (default 0.20) usable pixels inside the area. Scene cloud percentage is
-  reported alongside the usable-observation count.
-- **Indices:** NDVI = `(B8 − B4) / (B8 + B4)`. EVI =
-  `2.5 × (B8 − B4) / (B8 + 6×B4 − 7.5×B2 + 1)`, with B8/B4/B2 divided by 10,000 before the
-  calculation so the canonical `+1` applies to reflectance in the 0–1 range.
-- **Composites:** monthly/season medians of clear observations. Each monthly record stores the
-  number of contributing images, mean NDVI/EVI, usable-pixel fraction and scene cloud percentage.
-  Current months are compared with the **same calendar months** in earlier years.
-- **Rainfall:** CHIRPS daily values are summed to monthly totals and compared with earlier years
-  of the same month. It is regional context at about 5.6 km, not a parcel measurement. Incomplete
-  months are flagged.
-- **Experimental signal:** an unsupervised Isolation Forest is fitted only on earlier same-season
-  months from the selected area. Features are real NDVI, EVI and rainfall z-scores, a same-month
-  NDVI trend slope and observation quality. It needs at least `MIN_VALID_OBSERVATIONS` historical
-  months and two current months. Watch/elevated heuristics are the 75th/90th percentile of that
-  area's own historical model scores. There are **no** training labels, accuracy scores,
-  probabilities or validation results. The model has not been validated for Telangana.
+- **Boundaries and ownership.** FAO GAUL is a simplified 500 m boundary layer for navigation. It is
+  never proof of ownership. A drawn polygon is an area of interest, not an official survey.
+- **Cloud mask.** Sentinel-2 scene-classification classes 4, 5, 6 and 7 are kept; cloud shadows,
+  clouds, cirrus, snow and defective pixels are discarded. Images must have at least
+  `MIN_VALID_FRACTION` (default 0.20) usable pixels inside the parcel.
+- **Indices.** NDVI = `(B8 − B4) / (B8 + B4)`. EVI =
+  `2.5 × (B8 − B4) / (B8 + 6×B4 − 7.5×B2 + 1)`, with bands divided by 10,000 first.
+- **Composites.** Monthly or season medians of clear observations. Each record keeps the
+  contributing image count, mean NDVI/EVI, usable-pixel fraction and scene cloud percentage.
+  Current months are compared with the same calendar months in earlier years.
+- **Rainfall and climate.** CHIRPS and ERA5-Land are regional context at kilometres, not parcel
+  measurements. Incomplete months are flagged.
+- **Land cover.** Dynamic World class fractions are compared between two periods. Class
+  probabilities are shown as data-quality context, not as a legal determination.
+- **Soil.** SoilGrids values are modelled at 250 m and are not laboratory measurements. Uploaded
+  Soil Health Card or lab results are stored separately and should take precedence.
+- **Experimental signal.** The optional Isolation Forest signal uses real NDVI, EVI, rainfall and
+  quality features from earlier same-season months. It has no training labels, accuracy score or
+  validation for Telangana. It is displayed separately from measured values.
+- **Confidence.** The confidence label is a transparent data-quality indicator based on observation
+  count, valid-pixel fraction and coverage. It is not a model accuracy score.
 
-If Earth Engine is unavailable or too few clear observations exist, the app shows “Insufficient
-data” or a setup/data-quality message. No mock imagery, metrics or risk classes are substituted.
+If Earth Engine is unavailable, the app labels the fallback as sample data. It does not substitute
+fabricated imagery, fake live dates or risk classes.
 
-## Explicitly out of scope
+## Out of scope
 
-- Camera, video recording, security/camera upload and similar future-product ideas.
-- Confirmed degradation mapping, crop diagnosis, agronomy advice or SDG 15.3.1 reporting.
-- Live weather, soil nutrient and planting-date values — the corresponding cards intentionally
-  show “no data source configured” rather than invented numbers.
-- A real 3D terrain view — the 2D/3D control explains that this is not available.
-- Cloud deployment; everything runs locally.
+- Confirmed illegal-activity, degradation or crop-diagnosis claims.
+- Daily or real-time satellite guarantees.
+- Property ownership or cadastral determinations.
+- Agronomy advice or planting-date recommendations.
+- A real 3D terrain view (the 2D/3D control explains this).
+- Durable multi-user storage on serverless hosting without an external database and object store.
 
 ## Data source links
 
 - [Sentinel-2 SR Harmonized](https://developers.google.com/earth-engine/datasets/catalog/COPERNICUS_S2_SR_HARMONIZED)
+- [Dynamic World](https://developers.google.com/earth-engine/datasets/catalog/GOOGLE_DYNAMICWORLD_V1)
 - [CHIRPS v3 daily](https://developers.google.com/earth-engine/datasets/catalog/UCSB-CHC_CHIRPS_V3_DAILY_SAT)
+- [ERA5-Land daily](https://developers.google.com/earth-engine/datasets/catalog/ECMWF_ERA5_LAND_DAILY_AGGR)
+- [Hansen Global Forest Change](https://developers.google.com/earth-engine/datasets/catalog/UMD_hansen_global_forest_change_2023_v1_11)
+- [NASA FIRMS](https://developers.google.com/earth-engine/datasets/catalog/FIRMS)
+- [SoilGrids](https://soilgrids.org/)
+- [SRTM](https://developers.google.com/earth-engine/datasets/catalog/USGS_SRTMGL1_003)
+- [Open-Meteo](https://open-meteo.com/)
+- [Global Nature Watch](https://www.globalnaturewatch.org/)
 - [FAO GAUL 2025 level 1](https://developers.google.com/earth-engine/datasets/catalog/FAO_GAUL_SIMPLIFIED_500m_2025_level1)
 - [FAO GAUL 2025 level 2](https://developers.google.com/earth-engine/datasets/catalog/FAO_GAUL_SIMPLIFIED_500m_2025_level2)
 - [UNCCD SDG 15.3.1 guidance](https://www.unccd.int/resources/unccd-library/good-practice-guidance-sustainable-development-goal-sdg-indicator-1531)

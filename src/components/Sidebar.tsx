@@ -4,7 +4,11 @@ import {
   DashboardIcon,
   HistoryIcon,
   LayersIcon,
+  NotebookIcon,
+  ParcelIcon,
+  ReportIcon,
   SettingsIcon,
+  SproutIcon,
 } from './Icons';
 
 interface Props {
@@ -14,8 +18,12 @@ interface Props {
 
 const items: { view: SidebarView; label: string; Icon: typeof DashboardIcon }[] = [
   { view: 'dashboard', label: 'Dashboard', Icon: DashboardIcon },
+  { view: 'parcels', label: 'My parcels', Icon: ParcelIcon },
   { view: 'layers', label: 'Layers', Icon: LayersIcon },
   { view: 'analysis', label: 'Analysis', Icon: AnalysisIcon },
+  { view: 'notebook', label: 'Field notebook', Icon: NotebookIcon },
+  { view: 'reports', label: 'Incident reports', Icon: ReportIcon },
+  { view: 'restoration', label: 'Restoration', Icon: SproutIcon },
   { view: 'history', label: 'History', Icon: HistoryIcon },
   { view: 'settings', label: 'Settings', Icon: SettingsIcon },
 ];

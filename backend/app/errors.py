@@ -25,3 +25,13 @@ class DataUnavailableError(LandyError):
 class InvalidAreaError(LandyError):
     status_code = 400
     code = "invalid_area"
+
+
+class NotFoundError(LandyError):
+    status_code = 404
+    code = "not_found"
+
+
+class UploadError(LandyError):
+    status_code = 400
+    code = "invalid_upload"

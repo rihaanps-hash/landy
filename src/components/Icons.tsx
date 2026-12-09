@@ -133,3 +133,47 @@ export const SunIcon = (props: IconProps) => (
     <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
   </Icon>
 );
+
+export const ParcelIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M4 6.5 9 4l6 2.5L20 4v13.5L15 20l-6-2.5L4 20Z" />
+    <path d="M9 4v13.5M15 6.5V20" />
+  </Icon>
+);
+
+export const NotebookIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
+    <path d="M8 3v18M8 8h7M8 12h7M8 16h4" />
+  </Icon>
+);
+
+export const ReportIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M6 3h9l4 4v14H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" />
+    <path d="M14 3v5h5M9 13h6M9 17h6M9 9h2" />
+  </Icon>
+);
+
+export const SproutIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M12 21v-7" />
+    <path d="M12 14c0-4 3-7 7-7 0 4-3 7-7 7Z" />
+    <path d="M12 16c0-3-2.5-6-6-6 0 3 2.5 6 6 6Z" />
+  </Icon>
+);
+
+export const CameraIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z" />
+    <circle cx="12" cy="13" r="3.5" />
+  </Icon>
+);
+
+export const RefreshIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M20 11a8 8 0 0 0-14-4L4 9" />
+    <path d="M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2" />
+    <path d="M20 20v-5h-5" />
+  </Icon>
+);
