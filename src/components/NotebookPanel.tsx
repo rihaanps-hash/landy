@@ -184,7 +184,7 @@ export default function NotebookPanel({ parcel, onNotify }: Props) {
             ))}
           </div>
         )}
-        <p className="feature-note">Photos are stored only on this device under the backend data folder. They are not uploaded to a third party.</p>
+        <p className="feature-note">Photos are stored by the configured backend (local disk, or temporary serverless storage). They are not uploaded to a third party.</p>
       </section>
 
       <section className="feature-card">
