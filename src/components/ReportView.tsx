@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { apiGet, apiUrl } from '../api/client';
+import { apiPost, apiUrl } from '../api/client';
 import type { ReportPayload, ReportSummary } from '../types';
 import { formatDate, formatNumber, formatSigned } from '../lib/format';
 import { CloseIcon } from './Icons';
@@ -31,7 +31,7 @@ export default function ReportView({ token, onClose }: Props) {
 
   useEffect(() => {
     let active = true;
-    apiGet<ReportSummary>(`/api/reports/${token}`)
+    apiPost<ReportSummary>('/api/reports/resolve', { token })
       .then((record) => {
         if (active) setReport(record.payload);
       })

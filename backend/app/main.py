@@ -25,6 +25,7 @@ from .models import (
     ParcelCreate,
     ParcelUpdate,
     ReportCreate,
+    ReportResolve,
     RestorationCreate,
     RestorationEntryCreate,
     SoilCreate,
@@ -318,8 +319,7 @@ def create_report(parcel_id: str, request: ReportCreate) -> dict:
     return reports.create_share(parcel_id, title, analysis)
 
 
-@app.get("/api/reports/{token}")
-def get_report(token: str) -> dict:
+def _resolve_report(token: str) -> dict:
     try:
         return store.get_report_by_token(token)
     except NotFoundError:
@@ -336,6 +336,18 @@ def get_report(token: str) -> dict:
             "payload": payload,
             "created_at": payload["created_at"],
         }
+
+
+@app.get("/api/reports/{token}")
+def get_report(token: str) -> dict:
+    return _resolve_report(token)
+
+
+@app.post("/api/reports/resolve")
+def resolve_report(request: ReportResolve) -> dict:
+    # Long snapshot tokens travel in the POST body because serverless proxies
+    # reject very long URL paths. The browser keeps the token in the URL fragment.
+    return _resolve_report(request.token.strip())
 
 
 @app.delete("/api/reports/{report_id}")

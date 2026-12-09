@@ -53,6 +53,10 @@ class ReportCreate(BaseModel):
     endDate: str | None = None
 
 
+class ReportResolve(BaseModel):
+    token: str = Field(min_length=1, max_length=20_000)
+
+
 class RestorationCreate(BaseModel):
     title: str = Field(min_length=1, max_length=120)
     actionType: str = "tree_planting"
