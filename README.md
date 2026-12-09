@@ -21,8 +21,8 @@ a dated field notebook, photos, shareable incident reports and restoration track
   It never promises daily captures.
 - **Field notebook** — dated notes, alert references and photo uploads for on-the-ground checks.
 - **Shareable reports** — a report page with the parcel boundary, before/after image dates, source
-  list, estimated affected area, confidence and field notes. Each report has a share link and is
-  labelled as a signal for investigation.
+  list, estimated affected area, confidence and field notes. Each report has a self-contained
+  snapshot link that works across backend instances, and is labelled as a signal for investigation.
 - **Restoration tracking** — dated actions, targets, notes and photos for tree planting or other
   restoration work, with change over time.
 - **Sample mode** — when Earth Engine credentials are absent, the app stays usable with a clearly
@@ -173,11 +173,13 @@ Set these environment variables in the Vercel project (Settings → Environment 
 ### Serverless persistence caveat
 
 Vercel functions have an ephemeral filesystem. On Vercel, LANDY stores SQLite and uploaded photos
-under `/tmp/landy`, so saved parcels, notebook entries, photos and reports can disappear after a cold
-start or be split between instances. The app remains fully functional for demos and single-session
-use, but production use needs durable external storage (for example a hosted Postgres database and
-object storage) and a small storage adapter in `backend/app/store.py`. Set `LANDY_DATA_DIR` to a
-writable mounted path if you deploy on a host with persistent disk.
+under `/tmp/landy`, so saved parcels, notebook entries and photos can disappear after a cold start or
+be split between instances. Shared report links are different: the report snapshot is compressed into
+the link itself, so a link created on one instance can be opened on another. Photos referenced by
+that report can still disappear with their instance. The app remains fully functional for demos and
+single-session use, but production use needs durable external storage (for example a hosted Postgres
+database and object storage) and a small storage adapter in `backend/app/store.py`. Set
+`LANDY_DATA_DIR` to a writable mounted path if you deploy on a host with persistent disk.
 
 ## Data and methods
 

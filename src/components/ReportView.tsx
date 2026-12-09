@@ -52,7 +52,7 @@ export default function ReportView({ token, onClose }: Props) {
             <button type="button" className="icon-button" aria-label="Close report" onClick={onClose}><CloseIcon /></button>
           </div>
           <p className="empty-state">{error}</p>
-          <p className="feature-note">A shared report link works only on the backend instance that created it, while its local data folder is available.</p>
+          <p className="feature-note">A shared report link carries a saved snapshot. Field photos stay on the backend that stored them and may be unavailable later.</p>
         </div>
       </div>
     );

@@ -120,7 +120,7 @@ export default function ReportsPanel({ parcel, onNotify }: Props) {
             </div>
           ))}
         </div>
-        <p className="feature-note">Links work only while this backend and its local data folder are available.</p>
+        <p className="feature-note">Each link carries a saved snapshot, so it keeps working across backend instances. Field photos stay on this backend and may be unavailable later.</p>
       </section>
     </div>
   );

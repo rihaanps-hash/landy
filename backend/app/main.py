@@ -320,7 +320,22 @@ def create_report(parcel_id: str, request: ReportCreate) -> dict:
 
 @app.get("/api/reports/{token}")
 def get_report(token: str) -> dict:
-    return store.get_report_by_token(token)
+    try:
+        return store.get_report_by_token(token)
+    except NotFoundError:
+        payload = reports.decode_share_token(token)
+        if payload is None:
+            raise
+        # Shared snapshots are self-contained so a link keeps working on another
+        # serverless instance with a different temporary database.
+        return {
+            "id": f"shared-{token[:12]}",
+            "parcel_id": payload["parcel"].get("id", ""),
+            "token": token,
+            "title": payload["title"],
+            "payload": payload,
+            "created_at": payload["created_at"],
+        }
 
 
 @app.delete("/api/reports/{report_id}")
