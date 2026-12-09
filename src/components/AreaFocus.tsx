@@ -82,7 +82,7 @@ export default function AreaFocus({ selectedArea, analysis }: Props) {
         <div className="alert-box" role="note">
           <AlertIcon width={18} height={18} />
           <div>
-            <strong>{analysis ? 'Measured context' : 'Analysis needed'}</strong>
+            <strong>{analysis ? (analysis.sample ? 'Sample context' : 'Measured context') : 'Analysis needed'}</strong>
             <p>
               {analysis
                 ? analysis.explanation.slice(0, 260) + (analysis.explanation.length > 260 ? '…' : '')
