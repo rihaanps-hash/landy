@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { apiGet, apiUrl } from '../api/client';
-import type { ReportPayload } from '../types';
+import type { ReportPayload, ReportSummary } from '../types';
 import { formatDate, formatNumber, formatSigned } from '../lib/format';
 import { CloseIcon } from './Icons';
 import PolygonSketch from './PolygonSketch';
@@ -31,9 +31,9 @@ export default function ReportView({ token, onClose }: Props) {
 
   useEffect(() => {
     let active = true;
-    apiGet<ReportPayload>(`/api/reports/${token}`)
-      .then((payload) => {
-        if (active) setReport(payload);
+    apiGet<ReportSummary>(`/api/reports/${token}`)
+      .then((record) => {
+        if (active) setReport(record.payload);
       })
       .catch((cause) => {
         if (active) setError(cause instanceof Error ? cause.message : 'The report could not be loaded.');
