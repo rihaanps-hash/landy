@@ -103,7 +103,15 @@ def load_boundaries(ee: Any) -> dict:
 
     state_geometry = ee.Geometry(state_feature.get("geometry"))
     level2 = ee.FeatureCollection(LEVEL2)
-    districts_collection = level2.filter(ee.Filter.eq(state_field, state_value))
+    # GAUL 2025 includes a numeric first-level code shared by the level-1 and
+    # level-2 collections. Prefer it when matching the state across collections;
+    # the display-name value can differ between the two tables.
+    state_properties = state_feature.get("properties") or {}
+    state_code = state_properties.get("GAUL1_CODE")
+    if state_code is not None:
+        districts_collection = level2.filter(ee.Filter.eq("GAUL1_CODE", state_code))
+    else:
+        districts_collection = level2.filter(ee.Filter.eq(state_field, state_value))
     if not districts_collection.size().getInfo():
         # The field name can differ between levels; discover it from real values.
         sample_l2 = level2.filterBounds(state_geometry).getInfo()
@@ -127,8 +135,14 @@ def load_boundaries(ee: Any) -> dict:
     if not district_features:
         raise DataUnavailableError("FAO GAUL returned no districts for Telangana.")
 
-    district_field = _discover_district_field(
-        district_features, {country_field, state_field}
+    district_fields = {country_field, state_field, "GAUL0_NAME", "GAUL1_NAME"}
+    has_gaul2_name = any(
+        "GAUL2_NAME" in _string_fields(feature) for feature in district_features
+    )
+    district_field = (
+        "GAUL2_NAME"
+        if has_gaul2_name
+        else _discover_district_field(district_features, district_fields)
     )
     districts: list[dict] = []
     for feature in district_features:
