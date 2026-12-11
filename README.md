@@ -221,10 +221,13 @@ database and object storage) and a small storage adapter in `backend/app/store.p
 - **Composites.** Monthly or season medians of clear observations. Each record keeps the
   contributing image count, mean NDVI/EVI, usable-pixel fraction and scene cloud percentage.
   Current months are compared with the same calendar months in earlier years.
-- **Large areas.** Districts and the state outline run as a coarse scan: 1000 m sampling, the
-  current period plus one earlier year, and no anomaly layer. This keeps one serverless request
-  inside Vercel's 60-second limit. Parcels keep full-resolution history and the anomaly layer. The
-  response records the reduced settings in `range.notes`.
+- **Large areas.** Districts run as a coarse scan: 1000 m sampling, the current period plus one
+  earlier year, no anomaly layer, and no per-image observation list or before/after
+  comparison. The whole-state outline is coarser still: 2000 m sampling, current period only,
+  scene-cloud-filtered medians, 5 km Dynamic World land-cover without the one-year comparison, and
+  no active-fire query. These limits keep one serverless request inside Vercel's 60-second limit. Parcels keep
+  full-resolution history, the anomaly layer and comparison imagery. The response records the
+  reduced settings in `range.notes`.
 - **Rainfall and climate.** CHIRPS and ERA5-Land are regional context at kilometres, not parcel
   measurements. Incomplete months are flagged.
 - **Land cover.** Dynamic World class fractions are compared between two periods. Class

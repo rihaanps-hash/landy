@@ -89,6 +89,14 @@ class Settings:
     large_area_scale_m: int = _env_int("LARGE_AREA_SCALE_M", 1_000)
     large_area_history_years: int = _env_int("LARGE_AREA_HISTORY_YEARS", 1)
 
+    # The whole-state outline is much larger than a district and also has to
+    # absorb a cold-start Earth Engine initialisation. Use the coarsest scan and
+    # skip historical comparison so the request reliably finishes under 60 s.
+    state_area_threshold_ha: int = _env_int("STATE_AREA_THRESHOLD_HA", 5_000_000)
+    state_scale_m: int = _env_int("STATE_SCALE_M", 2_000)
+    state_history_years: int = _env_int("STATE_HISTORY_YEARS", 0)
+    state_landcover_scale_m: int = _env_int("STATE_LANDCOVER_SCALE_M", 5_000)
+
     allowed_origins: list[str] = [
         origin.strip()
         for origin in os.getenv(

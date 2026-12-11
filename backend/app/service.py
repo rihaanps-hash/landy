@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+from time import perf_counter
 from typing import Any
 
 from . import analysis, monitoring, sample, store
+from .config import settings
 from .dates import clamp_range, iso, parse_iso_date
 from .ee_client import initialize
 from .errors import EarthEngineSetupError, LandyError
@@ -73,25 +75,42 @@ def analyze_area(
     start, end = _read_range(start_value, end_value)
 
     ee = None
+    started = perf_counter()
     try:
         ee = initialize()
     except EarthEngineSetupError:
         ee = None
+    print(f"LANDY_TIMING service.initialize {perf_counter() - started:.1f}s", flush=True)
 
     if ee is not None:
+        started = perf_counter()
         result = analysis.run_analysis(geometry, iso(start), iso(end), area_name)
+        print(f"LANDY_TIMING service.run_analysis {perf_counter() - started:.1f}s", flush=True)
         result["mode"] = "live"
         result["sample"] = False
         result["sample_notice"] = None
         scale = int((result.get("area") or {}).get("sampling_scale_m") or 30)
-        monitoring.attach(ee, geometry, start, end, scale, result)
+        area_ha = float((result.get("area") or {}).get("area_ha") or 0)
+        started = perf_counter()
+        monitoring.attach(
+            ee,
+            geometry,
+            start,
+            end,
+            scale,
+            result,
+            scan_mode=area_ha >= settings.large_area_threshold_ha,
+        )
+        print(f"LANDY_TIMING service.monitoring {perf_counter() - started:.1f}s", flush=True)
     else:
         last_seen = parcel.get("last_image_date") if parcel else None
         result = sample.build_sample_monitor(geometry, start, end, area_name, last_seen)
 
+    started = perf_counter()
     _apply_new_imagery(result, parcel, persist=ee is not None and persist_new_image)
     result["generated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     result["parcel_id"] = parcel.get("id") if parcel else None
+    print(f"LANDY_TIMING service.finalize {perf_counter() - started:.1f}s", flush=True)
     return result
 
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from .cloud_mask import apply_cloud_mask, clear_mask, MASK_DESCRIPTION
@@ -71,9 +71,18 @@ def filtered_collection(
 
 
 def monthly_series(
-    ee: Any, geometry_dict: dict, months: list[tuple[int, int]], scale: int
+    ee: Any,
+    geometry_dict: dict,
+    months: list[tuple[int, int]],
+    scale: int,
+    quick: bool = False,
 ) -> list[dict]:
-    """Monthly median NDVI/EVI and quality metrics, retrieved in one EE call."""
+    """Monthly median NDVI/EVI and quality metrics, retrieved in one EE call.
+
+    ``quick`` is used for whole-state scans. It filters scenes by metadata cloud
+    cover instead of computing the per-pixel clear mask on every image, which is
+    the expensive step at that size. Reported quality is then scene-level.
+    """
     geometry = ee.Geometry(geometry_dict)
     records = [
         {
@@ -88,6 +97,54 @@ def monthly_series(
     if not records:
         return []
 
+    empty_indices = (
+        ee.Image.constant([0, 0])
+        .rename(["NDVI", "EVI"])
+        .updateMask(ee.Image.constant(0))
+    )
+
+    def quick_record(record: Any) -> Any:
+        info = ee.Dictionary(record)
+        start = ee.Date(info.get("start"))
+        end = ee.Date(info.get("end"))
+        collection = (
+            ee.ImageCollection(COLLECTION)
+            .filterDate(start, end)
+            .filterBounds(geometry)
+            .filter(ee.Filter.lt("CLOUDY_PIXEL_PERCENTAGE", 60))
+        )
+        count = collection.size()
+
+        def with_indices(image: Any) -> Any:
+            return image.addBands([ndvi(image), evi(image)])
+
+        computed = ee.Image(
+            ee.Algorithms.If(count.gt(0), with_indices(collection.median()), empty_indices)
+        )
+        stats = computed.select(["NDVI", "EVI"]).reduceRegion(
+            reducer=ee.Reducer.mean(), geometry=geometry, scale=scale, maxPixels=10_000_000
+        )
+        return ee.Feature(
+            None,
+            {
+                "year": info.get("year"),
+                "month": info.get("month"),
+                "label": info.get("label"),
+                "observations": count,
+                "ndvi": stats.get("NDVI"),
+                "evi": stats.get("EVI"),
+                "valid_fraction": None,
+                "cloudy_pixel_percentage": collection.aggregate_mean(
+                    "CLOUDY_PIXEL_PERCENTAGE"
+                ),
+            },
+        )
+
+    if quick:
+        feature_collection = ee.FeatureCollection(ee.List(records).map(quick_record))
+        response = feature_collection.getInfo()
+        return _rows_from_response(response)
+
     def build_record(record: Any) -> Any:
         info = ee.Dictionary(record)
         start = ee.Date(info.get("start"))
@@ -98,11 +155,6 @@ def monthly_series(
         # the NDVI/EVI selection below fail for cloudy or otherwise sparse
         # months. Choosing between the real median and a fully masked two-band
         # placeholder avoids select() on a bandless image.
-        empty_indices = (
-            ee.Image.constant([0, 0])
-            .rename(["NDVI", "EVI"])
-            .updateMask(ee.Image.constant(0))
-        )
         median = ee.Image(
             ee.Algorithms.If(count.gt(0), collection.median(), empty_indices)
         )
@@ -127,6 +179,10 @@ def monthly_series(
 
     feature_collection = ee.FeatureCollection(ee.List(records).map(build_record))
     response = feature_collection.getInfo()
+    return _rows_from_response(response)
+
+
+def _rows_from_response(response: dict) -> list[dict]:
     rows: list[dict] = []
     for feature in response.get("features", []):
         properties = feature.get("properties", {})
@@ -241,9 +297,78 @@ def build_map_layers(
     target_months: list[int],
     scale: int,
     include_anomaly: bool = True,
+    quick: bool = False,
 ) -> tuple[dict, dict]:
-    """Build all map layers; return tile URL metadata and quality notes."""
+    """Build all map layers; return tile URL metadata and quality notes.
+
+    ``quick`` is used for large-area scans. It filters by scene cloud metadata
+    instead of masking every image pixel-by-pixel, which keeps tile generation
+    cheap. District statistics still use the full cloud mask; whole-state scans
+    use a scene-level monthly series as well.
+    """
     from .ee_utils import map_url
+
+    if quick:
+        geometry = ee.Geometry(geometry_dict)
+        raw = (
+            ee.ImageCollection(COLLECTION)
+            .filterDate(start.isoformat(), (end + timedelta(days=1)).isoformat())
+            .filterBounds(geometry)
+            .filter(ee.Filter.lt("CLOUDY_PIXEL_PERCENTAGE", 60))
+        )
+        count = int(raw.size().getInfo())
+        if not count:
+            raise DataUnavailableError(
+                "No Sentinel-2 scene below 60% cloud cover was available for this period."
+            )
+        median = raw.median()
+        with_indices = median.addBands([ndvi(median), evi(median)])
+        layers: dict[str, dict] = {}
+        layer_errors: dict[str, str] = {}
+        quick_layers = {
+            "true_color": (with_indices.select(["B4", "B3", "B2"]), TRUE_COLOR_VIS),
+            "ndvi": (with_indices.select("NDVI"), NDVI_VIS),
+            "evi": (with_indices.select("EVI"), EVI_VIS),
+        }
+        for name, (image, vis) in quick_layers.items():
+            try:
+                layers[name] = {
+                    "url": map_url(image, vis),
+                    "attribution": "Sentinel-2 L2A imagery: Copernicus / ESA, via Google Earth Engine",
+                }
+            except Exception as exc:
+                layer_errors[name] = f"Could not render the {name} layer: {exc}"
+
+        latest = None
+        try:
+            image = ee.Image(raw.sort("system:time_start", False).first())
+            latest = {
+                "date": image.date().format("YYYY-MM-dd").getInfo(),
+                "cloudy_pixel_percentage": safe_number(
+                    image.get("CLOUDY_PIXEL_PERCENTAGE").getInfo()
+                ),
+                "valid_fraction": None,
+            }
+        except Exception as exc:
+            layer_errors["latest_image"] = f"Could not read the latest image details: {exc}"
+
+        quality = {
+            "latest_usable_image": latest,
+            "usable_image_count": count,
+            "min_valid_fraction": settings.min_valid_fraction,
+            "mask": MASK_DESCRIPTION,
+            "anomaly_baseline_note": (
+                "The anomaly layer is skipped for large-area scans. Analyse a parcel for a "
+                "full historical anomaly baseline."
+            ),
+            "layer_errors": layer_errors,
+            "image_label": "Latest available clear observation (not real-time imagery)",
+            "layer_note": (
+                "Large-area map layers use a scene-cloud metadata filter rather than the full "
+                "per-pixel mask used for measured statistics."
+            ),
+        }
+        return layers, quality
 
     composites = composite_images(ee, geometry_dict, start, end, scale)
     collection = composites.pop("collection")
@@ -279,10 +404,27 @@ def build_map_layers(
             except Exception as exc:
                 layer_errors["anomaly"] = f"Could not render the anomaly layer: {exc}"
 
-    latest = latest_usable_image(ee, geometry_dict, start, end, scale)
+    # Reuse the composite collection for the latest-image and count values.
+    # Rebuilding the same filtered collection twice is a large cost for districts.
+    latest = None
+    usable_count = 0
+    try:
+        usable_count = int(collection.size().getInfo())
+        if usable_count:
+            image = ee.Image(collection.sort("system:time_start", False).first())
+            latest = {
+                "date": image.date().format("YYYY-MM-dd").getInfo(),
+                "cloudy_pixel_percentage": safe_number(
+                    image.get("source_cloudy_pixel_percentage").getInfo()
+                ),
+                "valid_fraction": safe_number(image.get("valid_fraction").getInfo()),
+            }
+    except Exception as exc:
+        layer_errors["latest_image"] = f"Could not read the latest image details: {exc}"
+
     quality = {
         "latest_usable_image": latest,
-        "usable_image_count": int(collection.size().getInfo()),
+        "usable_image_count": usable_count,
         "min_valid_fraction": settings.min_valid_fraction,
         "mask": MASK_DESCRIPTION,
         "anomaly_baseline_note": anomaly_note,

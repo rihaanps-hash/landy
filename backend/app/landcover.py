@@ -44,7 +44,13 @@ def _fractions(
 
 
 def composition(
-    ee: Any, geometry_dict: dict, start: date, end: date, area_ha: float, scale: int = 10
+    ee: Any,
+    geometry_dict: dict,
+    start: date,
+    end: date,
+    area_ha: float,
+    scale: int = 10,
+    compare_before: bool = True,
 ) -> dict:
     geometry = ee.Geometry(geometry_dict)
     after, after_count = _fractions(ee, geometry, start, end, scale)
@@ -54,9 +60,14 @@ def composition(
             "note": "Dynamic World returned no images for the selected period.",
         }
 
-    before_end = start - timedelta(days=1)
-    before_start = before_end - timedelta(days=365)
-    before, before_count = _fractions(ee, geometry, before_start, before_end, scale)
+    if compare_before:
+        before_end = start - timedelta(days=1)
+        before_start = before_end - timedelta(days=365)
+        before, before_count = _fractions(ee, geometry, before_start, before_end, scale)
+    else:
+        before_end = start
+        before_start = start
+        before, before_count = {}, 0
 
     classes = [
         {
@@ -99,5 +110,9 @@ def composition(
         "note": (
             "Dynamic World class probability averaged over each period. Composition changes "
             "are signals for investigation, not a confirmed change in land use or ownership."
+            if compare_before
+            else "Dynamic World class probability averaged over the selected period at a coarse "
+            "scale. The one-year comparison is skipped for whole-state scans to stay within the "
+            "serverless time limit."
         ),
     }

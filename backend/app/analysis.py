@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from time import perf_counter
 from typing import Any
 
 from . import anomaly, rainfall, sentinel
@@ -125,6 +126,12 @@ def _explanation(rows: list[dict], signal: dict) -> str:
 def run_analysis(geometry: Any, start_value: str, end_value: str, area_name: str = "") -> dict:
     ee = initialize()
     geometry = validate_geometry(geometry)
+    _started = perf_counter()
+
+    def _mark(label: str) -> None:
+        print(f"LANDY_TIMING analysis.{label} {perf_counter() - _started:.1f}s", flush=True)
+
+    _mark("begin")
     try:
         requested_start = parse_iso_date(start_value)
         requested_end = parse_iso_date(end_value)
@@ -134,25 +141,47 @@ def run_analysis(geometry: Any, start_value: str, end_value: str, area_name: str
 
     area_ha = approximate_area_ha(geometry)
     large_area = area_ha >= settings.large_area_threshold_ha
-    scale = settings.large_area_scale_m if large_area else analysis_scale(area_ha)
+    state_scan = area_ha >= settings.state_area_threshold_ha
+    if state_scan:
+        scale = settings.state_scale_m
+    elif large_area:
+        scale = settings.large_area_scale_m
+    else:
+        scale = analysis_scale(area_ha)
     lon, lat = centroid_latlon(geometry)
     target_months = months_in_range(start, end)
-    history_years = settings.large_area_history_years if large_area else None
+    if state_scan:
+        history_years = settings.state_history_years
+    elif large_area:
+        history_years = settings.large_area_history_years
+    else:
+        history_years = None
     all_months = [
         (year, month)
         for year, month in compare_months(start, end, history_years)
         if (year, month) <= (end.year, end.month)
     ]
-    if large_area:
+    if state_scan:
+        notes.append(
+            f"Whole-state scan: {scale} m sampling with the current period only is used so "
+            "the response reliably stays within the serverless time limit. Vegetation is a "
+            "median of scenes below 60% cloud, with scene-level rather than per-pixel quality. "
+            "Select a district or parcel for multi-year comparison and full cloud masking."
+        )
+    elif large_area:
         notes.append(
             f"Large-area scan: {scale} m sampling and a {1 + settings.large_area_history_years}"
             "-year comparison window are used so the response stays within the serverless time "
             "limit. Analyse a parcel for full-detail history and the anomaly layer."
         )
 
-    satellite_rows = sentinel.monthly_series(ee, geometry, all_months, scale)
+    satellite_rows = sentinel.monthly_series(
+        ee, geometry, all_months, scale, quick=state_scan
+    )
+    _mark("monthly_series")
     band, available_bands = rainfall.discover_band(ee)
     rain_rows = rainfall.monthly_series(ee, geometry, all_months, band)
+    _mark("rainfall")
     rows = _combine_records(satellite_rows, rain_rows, all_months, end)
     for row in rows:
         row["is_current"] = (start.year, start.month) <= (row["year"], row["month"]) <= (
@@ -161,8 +190,16 @@ def run_analysis(geometry: Any, start_value: str, end_value: str, area_name: str
         )
 
     layers, quality = sentinel.build_map_layers(
-        ee, geometry, start, end, target_months, scale, include_anomaly=not large_area
+        ee,
+        geometry,
+        start,
+        end,
+        target_months,
+        scale,
+        include_anomaly=not large_area,
+        quick=large_area,
     )
+    _mark("map_layers")
     enriched = anomaly.add_relative_features(
         rows, settings.ndvi_stddev_floor, settings.rainfall_stddev_floor
     )
@@ -250,6 +287,7 @@ def run_analysis(geometry: Any, start_value: str, end_value: str, area_name: str
         ),
     }
 
+    _mark("done")
     return {
         "area": {
             "name": area_name or "Selected area",
