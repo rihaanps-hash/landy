@@ -149,6 +149,11 @@ $env:PYTHONPATH='backend'; python -m unittest discover -s backend/tests -v
 Live datasets depend on cloud cover and satellite revisit timing. "Latest image" always means the
 latest available clear observation, not a real-time or daily capture.
 
+If `/api/status` reports live mode and analysis data loads, but the map layer list stays disabled with
+an `earthengine.maps.create` permission error, grant the service account the **Earth Engine Resource
+Writer** role (`roles/earthengine.writer`) on the Google Cloud project. Computations work with the
+Resource Viewer role, but interactive map tiles additionally require `maps.create`.
+
 ## Deploy to Vercel
 
 The repository is configured for Vercel's FastAPI preset. `main.py` exposes the FastAPI app and
@@ -169,6 +174,13 @@ Set these environment variables in the Vercel project (Settings → Environment 
 | `ALLOWED_ORIGINS` | Optional comma-separated origins if you use a separate frontend |
 
 `VITE_API_URL` can be left unset on Vercel: the built frontend calls `/api` on the same origin.
+
+### Current deployment
+
+The prototype is deployed at <https://landy-sigma.vercel.app>. Earth Engine credentials are supplied
+only through the Vercel project's environment variables, never through git, so `/api/status` reports
+`mode: "live"` and `sample_data: false` for that deployment. Sample mode remains the automatic
+fallback when a backend has no Earth Engine configuration.
 
 ### Serverless persistence caveat
 
