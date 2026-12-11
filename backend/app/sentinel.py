@@ -94,19 +94,18 @@ def monthly_series(
         end = ee.Date(info.get("end"))
         collection = filtered_collection(ee, geometry, start, end, scale)
         count = collection.size()
-        # Empty collections produce an image with no bands, which makes the
-        # NDVI/EVI selection below fail for cloudy or otherwise sparse months.
-        # Merge a fully masked image with the expected bands so empty months
-        # reduce to null statistics while real observations remain unchanged.
+        # An empty collection produces a median image with no bands, which makes
+        # the NDVI/EVI selection below fail for cloudy or otherwise sparse
+        # months. Choosing between the real median and a fully masked two-band
+        # placeholder avoids select() on a bandless image.
         empty_indices = (
             ee.Image.constant([0, 0])
             .rename(["NDVI", "EVI"])
-            .updateMask(ee.Image.constant([0, 0]))
+            .updateMask(ee.Image.constant(0))
         )
-        safe_collection = collection.merge(
-            ee.ImageCollection.fromImages([empty_indices])
+        median = ee.Image(
+            ee.Algorithms.If(count.gt(0), collection.median(), empty_indices)
         )
-        median = safe_collection.median()
         stats = median.select(["NDVI", "EVI"]).reduceRegion(
             reducer=ee.Reducer.mean(), geometry=geometry, scale=scale, maxPixels=10_000_000
         )
