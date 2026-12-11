@@ -240,6 +240,7 @@ def build_map_layers(
     end: date,
     target_months: list[int],
     scale: int,
+    include_anomaly: bool = True,
 ) -> tuple[dict, dict]:
     """Build all map layers; return tile URL metadata and quality notes."""
     from .ee_utils import map_url
@@ -261,17 +262,22 @@ def build_map_layers(
         except Exception as exc:
             layer_errors[name] = f"Could not render the {name} layer: {exc}"
 
-    anomaly, anomaly_note = anomaly_image(
-        ee, geometry_dict, start, end, target_months, scale
+    anomaly_note = (
+        "The anomaly layer is skipped for large areas to keep the request inside the "
+        "serverless time limit. Analyse a parcel for a full historical anomaly baseline."
     )
-    if anomaly is not None:
-        try:
-            layers["anomaly"] = {
-                "url": map_url(anomaly, ANOMALY_VIS),
-                "attribution": "Derived from Sentinel-2 L2A NDVI (Copernicus / ESA), via Google Earth Engine",
-            }
-        except Exception as exc:
-            layer_errors["anomaly"] = f"Could not render the anomaly layer: {exc}"
+    if include_anomaly:
+        anomaly, anomaly_note = anomaly_image(
+            ee, geometry_dict, start, end, target_months, scale
+        )
+        if anomaly is not None:
+            try:
+                layers["anomaly"] = {
+                    "url": map_url(anomaly, ANOMALY_VIS),
+                    "attribution": "Derived from Sentinel-2 L2A NDVI (Copernicus / ESA), via Google Earth Engine",
+                }
+            except Exception as exc:
+                layer_errors["anomaly"] = f"Could not render the anomaly layer: {exc}"
 
     latest = latest_usable_image(ee, geometry_dict, start, end, scale)
     quality = {

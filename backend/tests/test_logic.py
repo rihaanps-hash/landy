@@ -18,6 +18,16 @@ class DateTests(unittest.TestCase):
         self.assertTrue(all(month in (6, 7, 8, 9) for _, month in pairs))
         self.assertIn((2022, 7), pairs)
 
+    def test_compare_months_can_limit_history_for_large_areas(self):
+        pairs = dates.compare_months(
+            date(2025, 6, 1), date(2025, 9, 30), max_previous_years=1
+        )
+        years = {year for year, _ in pairs}
+        self.assertIn(2025, years)
+        self.assertIn(2024, years)
+        self.assertNotIn(2023, years)
+        self.assertTrue(all(month in (6, 7, 8, 9) for _, month in pairs))
+
     def test_partial_month(self):
         self.assertTrue(dates.is_partial_month(2025, 9, date(2025, 9, 15)))
         self.assertFalse(dates.is_partial_month(2025, 9, date(2025, 9, 30)))

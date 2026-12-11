@@ -9,7 +9,7 @@ from .ee_utils import safe_number
 COLLECTION = "USGS/SRTMGL1_003"
 
 
-def summary(ee: Any, geometry_dict: dict) -> dict:
+def summary(ee: Any, geometry_dict: dict, scale: int = 30) -> dict:
     geometry = ee.Geometry(geometry_dict)
     dem = ee.Image(COLLECTION)
     slope = ee.Terrain.slope(dem)
@@ -18,7 +18,7 @@ def summary(ee: Any, geometry_dict: dict) -> dict:
         .reduceRegion(
             reducer=ee.Reducer.mean(),
             geometry=geometry,
-            scale=30,
+            scale=scale,
             maxPixels=25_000_000,
         )
         .getInfo()

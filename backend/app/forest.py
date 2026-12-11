@@ -10,7 +10,7 @@ COLLECTION = "UMD/hansen/global_forest_change_2023_v1_11"
 FIRST_LOSS_YEAR = 2001
 
 
-def summary(ee: Any, geometry_dict: dict) -> dict:
+def summary(ee: Any, geometry_dict: dict, scale: int = 30) -> dict:
     geometry = ee.Geometry(geometry_dict)
     image = ee.Image(COLLECTION)
     pixel_ha = ee.Image.pixelArea().divide(10_000)
@@ -22,7 +22,7 @@ def summary(ee: Any, geometry_dict: dict) -> dict:
         .reduceRegion(
             reducer=ee.Reducer.mean(),
             geometry=geometry,
-            scale=30,
+            scale=scale,
             maxPixels=50_000_000,
         )
         .getInfo()
@@ -37,7 +37,7 @@ def summary(ee: Any, geometry_dict: dict) -> dict:
         .reduceRegion(
             reducer=ee.Reducer.sum(),
             geometry=geometry,
-            scale=30,
+            scale=scale,
             maxPixels=50_000_000,
         )
         .getInfo()
@@ -48,7 +48,7 @@ def summary(ee: Any, geometry_dict: dict) -> dict:
         .reduceRegion(
             reducer=ee.Reducer.frequencyHistogram(),
             geometry=geometry,
-            scale=30,
+            scale=scale,
             maxPixels=50_000_000,
         )
         .getInfo()

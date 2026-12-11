@@ -49,12 +49,21 @@ def season_months(start: date, end: date) -> list[tuple[int, int]]:
     return result
 
 
-def compare_months(start: date, end: date) -> list[tuple[int, int]]:
-    """Same calendar months across every year with Sentinel-2 coverage."""
+def compare_months(
+    start: date, end: date, max_previous_years: int | None = None
+) -> list[tuple[int, int]]:
+    """Same calendar months across earlier years with Sentinel-2 coverage.
+
+    ``max_previous_years`` keeps the comparison window short for large areas,
+    where a long history would exceed serverless time limits.
+    """
     wanted = months_in_range(start, end)
     today = date.today()
+    earliest = SENTINEL_START.year
+    if max_previous_years is not None:
+        earliest = max(earliest, start.year - max(0, max_previous_years))
     result: list[tuple[int, int]] = []
-    for year in range(SENTINEL_START.year, today.year + 1):
+    for year in range(earliest, today.year + 1):
         for month in wanted:
             if date(year, month, 1) <= month_start(today.year, today.month):
                 result.append((year, month))

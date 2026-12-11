@@ -106,14 +106,19 @@ def attach(
 
     area_ha = float(result.get("area", {}).get("area_ha") or 0)
     result["landcover"] = collector.get(
-        "landcover", lambda: landcover.composition(ee, geometry, start, end, area_ha)
+        "landcover",
+        lambda: landcover.composition(ee, geometry, start, end, area_ha, scale),
     )
     result["climate"] = collector.get(
         "climate", lambda: climate.summary(ee, geometry, start, end)
     )
-    result["forest"] = collector.get("forest", lambda: forest.summary(ee, geometry))
+    result["forest"] = collector.get(
+        "forest", lambda: forest.summary(ee, geometry, scale)
+    )
     result["fire"] = collector.get("fire", lambda: fire.detections(ee, geometry, start, end))
-    result["terrain"] = collector.get("terrain", lambda: terrain.summary(ee, geometry))
+    result["terrain"] = collector.get(
+        "terrain", lambda: terrain.summary(ee, geometry, scale)
+    )
     result["alerts"] = collector.get(
         "alerts", lambda: alerts.summary(ee, geometry, start, end)
     )

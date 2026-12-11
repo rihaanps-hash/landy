@@ -5,6 +5,11 @@ async function handle<T>(response: Response): Promise<T> {
   const contentType = response.headers.get('content-type') || '';
   const payload = contentType.includes('application/json') ? await response.json() : null;
   if (!response.ok) {
+    if (response.status === 504 || response.status === 502) {
+      throw new Error(
+        'The live analysis took too long on this serverless deployment. Try a smaller area or a saved parcel.',
+      );
+    }
     const detail = payload?.detail || payload?.error || `Request failed (${response.status}).`;
     throw new Error(String(detail));
   }

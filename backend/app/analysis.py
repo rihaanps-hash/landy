@@ -133,14 +133,22 @@ def run_analysis(geometry: Any, start_value: str, end_value: str, area_name: str
     start, end, notes = clamp_range(requested_start, requested_end)
 
     area_ha = approximate_area_ha(geometry)
-    scale = analysis_scale(area_ha)
+    large_area = area_ha >= settings.large_area_threshold_ha
+    scale = settings.large_area_scale_m if large_area else analysis_scale(area_ha)
     lon, lat = centroid_latlon(geometry)
     target_months = months_in_range(start, end)
+    history_years = settings.large_area_history_years if large_area else None
     all_months = [
         (year, month)
-        for year, month in compare_months(start, end)
+        for year, month in compare_months(start, end, history_years)
         if (year, month) <= (end.year, end.month)
     ]
+    if large_area:
+        notes.append(
+            f"Large-area scan: {scale} m sampling and a {1 + settings.large_area_history_years}"
+            "-year comparison window are used so the response stays within the serverless time "
+            "limit. Analyse a parcel for full-detail history and the anomaly layer."
+        )
 
     satellite_rows = sentinel.monthly_series(ee, geometry, all_months, scale)
     band, available_bands = rainfall.discover_band(ee)
@@ -153,7 +161,7 @@ def run_analysis(geometry: Any, start_value: str, end_value: str, area_name: str
         )
 
     layers, quality = sentinel.build_map_layers(
-        ee, geometry, start, end, target_months, scale
+        ee, geometry, start, end, target_months, scale, include_anomaly=not large_area
     )
     enriched = anomaly.add_relative_features(
         rows, settings.ndvi_stddev_floor, settings.rainfall_stddev_floor

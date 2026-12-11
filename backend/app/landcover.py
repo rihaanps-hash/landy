@@ -23,7 +23,9 @@ BANDS: dict[str, str] = {
 }
 
 
-def _fractions(ee: Any, geometry: Any, start: date, end: date) -> tuple[dict[str, float], int]:
+def _fractions(
+    ee: Any, geometry: Any, start: date, end: date, scale: int = 10
+) -> tuple[dict[str, float], int]:
     collection = (
         ee.ImageCollection(COLLECTION)
         .filterDate(start.isoformat(), (end + timedelta(days=1)).isoformat())
@@ -34,7 +36,7 @@ def _fractions(ee: Any, geometry: Any, start: date, end: date) -> tuple[dict[str
     if not count:
         return {}, 0
     stats = collection.mean().reduceRegion(
-        reducer=ee.Reducer.mean(), geometry=geometry, scale=10, maxPixels=100_000_000
+        reducer=ee.Reducer.mean(), geometry=geometry, scale=scale, maxPixels=100_000_000
     ).getInfo()
     raw = {name: safe_number(stats.get(band)) for band, name in BANDS.items()}
     total = sum(value for value in raw.values() if value is not None) or 1.0
@@ -42,10 +44,10 @@ def _fractions(ee: Any, geometry: Any, start: date, end: date) -> tuple[dict[str
 
 
 def composition(
-    ee: Any, geometry_dict: dict, start: date, end: date, area_ha: float
+    ee: Any, geometry_dict: dict, start: date, end: date, area_ha: float, scale: int = 10
 ) -> dict:
     geometry = ee.Geometry(geometry_dict)
-    after, after_count = _fractions(ee, geometry, start, end)
+    after, after_count = _fractions(ee, geometry, start, end, scale)
     if not after:
         return {
             "available": False,
@@ -54,7 +56,7 @@ def composition(
 
     before_end = start - timedelta(days=1)
     before_start = before_end - timedelta(days=365)
-    before, before_count = _fractions(ee, geometry, before_start, before_end)
+    before, before_count = _fractions(ee, geometry, before_start, before_end, scale)
 
     classes = [
         {

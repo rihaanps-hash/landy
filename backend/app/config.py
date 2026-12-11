@@ -83,6 +83,12 @@ class Settings:
     ndvi_stddev_floor: float = _env_float("NDVI_STDDEV_FLOOR", 0.02)
     rainfall_stddev_floor: float = _env_float("RAINFALL_STDDEV_FLOOR", 1.0)
 
+    # Large areas (districts, the state outline) need a coarser scan so a single
+    # serverless request stays inside the host time limit. Parcels keep full detail.
+    large_area_threshold_ha: int = _env_int("LARGE_AREA_THRESHOLD_HA", 25_000)
+    large_area_scale_m: int = _env_int("LARGE_AREA_SCALE_M", 1_000)
+    large_area_history_years: int = _env_int("LARGE_AREA_HISTORY_YEARS", 1)
+
     allowed_origins: list[str] = [
         origin.strip()
         for origin in os.getenv(
