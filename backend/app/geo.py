@@ -42,6 +42,35 @@ def validate_geometry(geometry: Any) -> dict:
     return geometry
 
 
+def polygonal_geometry(geometry: Any) -> dict | None:
+    """Reduce a GeoJSON geometry to Polygon/MultiPolygon.
+
+    FAO GAUL features can be returned as GeometryCollections that mix polygons
+    with boundary lines. The dashboard needs a polygon for area calculations
+    and district selection, so keep only the polygonal parts.
+    """
+    if not isinstance(geometry, dict):
+        return None
+    gtype = geometry.get("type")
+    if gtype in {"Polygon", "MultiPolygon"}:
+        return geometry
+    if gtype != "GeometryCollection":
+        return None
+    polygons: list = []
+    for part in geometry.get("geometries") or []:
+        normalised = polygonal_geometry(part)
+        if normalised is None:
+            continue
+        if normalised["type"] == "Polygon":
+            polygons.append(normalised["coordinates"])
+        else:
+            polygons.extend(normalised["coordinates"])
+    if not polygons:
+        return None
+    return {"type": "MultiPolygon", "coordinates": polygons}
+
+
+
 def _ring_area_ha(ring: list) -> float:
     """Spherical excess area of a closed lat/lon ring, in hectares."""
     total = 0.0

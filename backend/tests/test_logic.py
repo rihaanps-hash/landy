@@ -53,6 +53,49 @@ class GeometryTests(unittest.TestCase):
         with self.assertRaises(Exception):
             geo.validate_geometry({"type": "Point", "coordinates": [78, 17]})
 
+    def test_geometry_collection_is_reduced_to_polygons(self):
+        geometry = {
+            "type": "GeometryCollection",
+            "geometries": [
+                {"type": "LineString", "coordinates": [[78.0, 17.0], [78.1, 17.1]]},
+                {
+                    "type": "Polygon",
+                    "coordinates": [
+                        [
+                            [78.4, 17.3],
+                            [78.5, 17.3],
+                            [78.5, 17.4],
+                            [78.4, 17.3],
+                        ]
+                    ],
+                },
+                {
+                    "type": "MultiPolygon",
+                    "coordinates": [
+                        [
+                            [
+                                [78.6, 17.3],
+                                [78.7, 17.3],
+                                [78.7, 17.4],
+                                [78.6, 17.3],
+                            ]
+                        ]
+                    ],
+                },
+            ],
+        }
+        shape = geo.polygonal_geometry(geometry)
+        self.assertIsNotNone(shape)
+        self.assertEqual(shape["type"], "MultiPolygon")
+        self.assertEqual(len(shape["coordinates"]), 2)
+        self.assertGreater(geo.approximate_area_ha(shape), 0)
+
+        lines_only = {
+            "type": "GeometryCollection",
+            "geometries": [{"type": "LineString", "coordinates": [[78.0, 17.0], [78.1, 17.1]]}],
+        }
+        self.assertIsNone(geo.polygonal_geometry(lines_only))
+
 
 class AnomalyTests(unittest.TestCase):
     def test_insufficient_data_never_produces_a_label(self):

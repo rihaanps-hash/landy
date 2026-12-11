@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from .errors import DataUnavailableError
+from .geo import polygonal_geometry
 
 LEVEL1 = "FAO/GAUL_SIMPLIFIED_500m/2025/level1"
 LEVEL2 = "FAO/GAUL_SIMPLIFIED_500m/2025/level2"
@@ -101,7 +102,12 @@ def load_boundaries(ee: Any) -> dict:
         )
     state_field, state_value = state_match
 
-    state_geometry = ee.Geometry(state_feature.get("geometry"))
+    state_shape = polygonal_geometry(state_feature.get("geometry"))
+    if state_shape is None:
+        raise DataUnavailableError(
+            "The live Telangana boundary has no polygonal geometry, so it cannot be used as a map area."
+        )
+    state_geometry = ee.Geometry(state_shape)
     level2 = ee.FeatureCollection(LEVEL2)
     # GAUL 2025 includes a numeric first-level code shared by the level-1 and
     # level-2 collections. Prefer it when matching the state across collections;
@@ -146,6 +152,9 @@ def load_boundaries(ee: Any) -> dict:
     )
     districts: list[dict] = []
     for feature in district_features:
+        shape = polygonal_geometry(feature.get("geometry"))
+        if shape is None:
+            continue
         fields = _string_fields(feature)
         name = fields.get(district_field or "", "")
         if not name:
@@ -158,7 +167,7 @@ def load_boundaries(ee: Any) -> dict:
                     for key, value in fields.items()
                     if key not in {country_field}
                 },
-                "geometry": feature.get("geometry"),
+                "geometry": shape,
             }
         )
     districts.sort(key=lambda item: item["name"].casefold())
@@ -167,7 +176,7 @@ def load_boundaries(ee: Any) -> dict:
         "state": {
             "name": state_value,
             "field": state_field,
-            "geometry": state_feature.get("geometry"),
+            "geometry": state_shape,
         },
         "districts": districts,
         "neighbours": india_features,
