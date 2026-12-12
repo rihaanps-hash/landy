@@ -91,9 +91,30 @@ export function savePreferences(preferences: Preferences): void {
 
 export function loadProfile(): Profile {
   const stored = readJson<Profile>(PROFILE_KEY);
-  const profile = { ...DEFAULT_PROFILE, ...(stored || {}) };
-  if (!AVATAR_COLORS.includes(profile.avatarColor)) profile.avatarColor = DEFAULT_PROFILE.avatarColor;
-  if (profile.units !== 'imperial' && profile.units !== 'metric') profile.units = 'metric';
+  const profile: Profile = { ...DEFAULT_PROFILE };
+  if (stored && typeof stored === 'object') {
+    const textFields: (keyof Profile)[] = [
+      'name',
+      'role',
+      'organisation',
+      'location',
+      'email',
+      'phone',
+      'bio',
+    ];
+    for (const key of textFields) {
+      const value = stored[key];
+      if (typeof value === 'string') {
+        (profile as unknown as Record<string, unknown>)[key] = value;
+      }
+    }
+    if (typeof stored.avatarColor === 'string' && AVATAR_COLORS.includes(stored.avatarColor)) {
+      profile.avatarColor = stored.avatarColor;
+    }
+    if (stored.units === 'imperial' || stored.units === 'metric') {
+      profile.units = stored.units;
+    }
+  }
   return profile;
 }
 
@@ -109,12 +130,12 @@ export function applyPreferences(preferences: Preferences): void {
 }
 
 export function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const parts = (typeof name === 'string' ? name : '').trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return 'LM';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 export function firstName(name: string): string {
-  return name.trim().split(/\s+/).filter(Boolean)[0] || 'there';
+  return (typeof name === 'string' ? name : '').trim().split(/\s+/).filter(Boolean)[0] || 'there';
 }
