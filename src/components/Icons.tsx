@@ -134,6 +134,26 @@ export const SunIcon = (props: IconProps) => (
   </Icon>
 );
 
+export const MoonIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" />
+  </Icon>
+);
+
+export const ProfileIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4.5 21a7.5 7.5 0 0 1 15 0" />
+  </Icon>
+);
+
+export const PaletteIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M12 3a9 9 0 1 0 0 18h1.4a2.1 2.1 0 0 0 1.4-3.7 2.1 2.1 0 0 1 1.4-3.7H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3Z" />
+    <path d="M7.5 10h.01M10 6.8h.01M14 6.8h.01M16.5 10h.01" />
+  </Icon>
+);
+
 export const ParcelIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M4 6.5 9 4l6 2.5L20 4v13.5L15 20l-6-2.5L4 20Z" />

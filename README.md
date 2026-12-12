@@ -28,6 +28,12 @@ a dated field notebook, photos, shareable incident reports and restoration track
 - **Sample mode** — when Earth Engine credentials are absent, the app stays usable with a clearly
   labelled sample parcel and sample monitoring payload. Sample values are marked everywhere and no
   satellite tiles are fabricated.
+- **Personal profile and appearance** — a profile panel stores a display name, role, organisation,
+  location, contact details, bio, units and avatar colour in the browser. The same panel switches
+  between light and dark themes and four UI fonts. The dashboard greets the saved name.
+- **Weather panel** — shows the Open-Meteo current conditions and 5-day forecast attached to an
+  analysis, with a clearly labelled sample fallback so the panel is never blank. Forecast values are
+  not presented as field measurements.
 
 The interface keeps the existing LANDY glass-panel design. New capabilities appear through the
 existing sidebar and overlay patterns rather than a redesign.

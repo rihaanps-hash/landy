@@ -1,6 +1,7 @@
 import type { EeStatus, SelectedArea } from '../types';
 import { centroid } from '../lib/geo';
-import { FilterIcon, SearchIcon } from './Icons';
+import { firstName, initials, type Profile, type ThemeMode } from '../lib/preferences';
+import { FilterIcon, MoonIcon, SearchIcon, SunIcon } from './Icons';
 
 interface Props {
   search: string;
@@ -16,6 +17,10 @@ interface Props {
   loading: boolean;
   onShowcase: () => void;
   showcase: boolean;
+  profile: Profile;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
+  onOpenProfile: () => void;
 }
 
 export default function TopBar({
@@ -32,6 +37,10 @@ export default function TopBar({
   loading,
   onShowcase,
   showcase,
+  profile,
+  theme,
+  onToggleTheme,
+  onOpenProfile,
 }: Props) {
   const coords = selectedArea ? centroid(selectedArea.geometry) : [17.385, 78.4867];
   const synchronized = Boolean(status?.configured);
@@ -40,7 +49,7 @@ export default function TopBar({
     <header className="topbar">
       <div className="brand">
         <strong>LANDY</strong>
-        <span>Parcel land monitoring · prototype</span>
+        <span>Welcome, {firstName(profile.name)} · {profile.role || 'land monitoring'}</span>
       </div>
       <div className="search-group">
         <label className="search-field">
@@ -70,6 +79,30 @@ export default function TopBar({
         </button>
       </div>
       <div className="topbar-right">
+        <button
+          type="button"
+          className="icon-button theme-button"
+          onClick={onToggleTheme}
+          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+        >
+          {theme === 'dark' ? <SunIcon width={17} height={17} /> : <MoonIcon width={17} height={17} />}
+        </button>
+        <button
+          type="button"
+          className="profile-chip"
+          onClick={onOpenProfile}
+          aria-label={`Open ${profile.name}'s profile`}
+          title={`${profile.name} · ${profile.role}`}
+        >
+          <span className="profile-avatar" style={{ background: profile.avatarColor }} aria-hidden="true">
+            {initials(profile.name)}
+          </span>
+          <span className="profile-chip-text">
+            <strong>{profile.name}</strong>
+            <small>{profile.role}</small>
+          </span>
+        </button>
         <button type="button" className="text-button" onClick={onShowcase}>
           {showcase ? 'Back to dashboard' : 'Project'}
         </button>

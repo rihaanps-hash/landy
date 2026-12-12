@@ -9,11 +9,13 @@ import type {
 } from '../types';
 import { apiUrl } from '../api/client';
 import { formatDate, formatNumber, signalClass } from '../lib/format';
+import type { Preferences, Profile } from '../lib/preferences';
 import ResultPanel from './ResultPanel';
 import ParcelsPanel from './ParcelsPanel';
 import NotebookPanel from './NotebookPanel';
 import ReportsPanel from './ReportsPanel';
 import RestorationPanel from './RestorationPanel';
+import ProfilePanel from './ProfilePanel';
 import { CloseIcon } from './Icons';
 
 interface Props {
@@ -38,6 +40,10 @@ interface Props {
   onDeleteParcel: (parcel: Parcel) => Promise<void>;
   onRefreshParcels: () => Promise<void>;
   onNotify: (message: string) => void;
+  profile: Profile;
+  preferences: Preferences;
+  onSaveProfile: (profile: Profile) => void;
+  onPreferencesChange: (preferences: Preferences) => void;
 }
 
 const LAYERS: { key: LayerName; label: string; description: string }[] = [
@@ -48,6 +54,7 @@ const LAYERS: { key: LayerName; label: string; description: string }[] = [
 ];
 
 const TITLES: Record<Exclude<SidebarView, 'dashboard'>, string> = {
+  profile: 'My profile',
   parcels: 'My parcels',
   notebook: 'Field notebook',
   reports: 'Incident reports',
@@ -69,6 +76,16 @@ export default function OverlayPanel(props: Props) {
         </button>
       </div>
       <div className="overlay-body">
+        {view === 'profile' && (
+          <ProfilePanel
+            profile={props.profile}
+            preferences={props.preferences}
+            onSaveProfile={props.onSaveProfile}
+            onPreferencesChange={props.onPreferencesChange}
+            onNotify={props.onNotify}
+          />
+        )}
+
         {view === 'analysis' && (
           <ResultPanel
             analysis={props.analysis}

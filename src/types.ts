@@ -419,6 +419,7 @@ export interface ReportSummary {
 
 export type SidebarView =
   | 'dashboard'
+  | 'profile'
   | 'layers'
   | 'analysis'
   | 'history'

@@ -14,6 +14,15 @@ import type {
 } from './types';
 import { approximateAreaHa, parseCoordinateInput, pointBox } from './lib/geo';
 import { downloadDataTable, downloadReport } from './lib/export';
+import {
+  applyPreferences,
+  loadPreferences,
+  loadProfile,
+  savePreferences,
+  saveProfile,
+  type Preferences,
+  type Profile,
+} from './lib/preferences';
 
 import AreaFocus from './components/AreaFocus';
 import BiomassTrend from './components/BiomassTrend';
@@ -62,7 +71,22 @@ export default function App() {
   const [startDate, setEndDateRaw] = useState(() => defaultDates()[0]);
   const [endDate, setEndDate] = useState(() => defaultDates()[1]);
   const [reportToken, setReportToken] = useState<string | null>(() => reportTokenFromHash());
+  const [profile, setProfile] = useState<Profile>(() => loadProfile());
+  const [preferences, setPreferences] = useState<Preferences>(() => {
+    const stored = loadPreferences();
+    applyPreferences(stored);
+    return stored;
+  });
   const mapRef = useRef<LeafletMap | null>(null);
+
+  useEffect(() => {
+    applyPreferences(preferences);
+    savePreferences(preferences);
+  }, [preferences]);
+
+  useEffect(() => {
+    saveProfile(profile);
+  }, [profile]);
 
   useEffect(() => {
     function syncHash() {
@@ -320,6 +344,18 @@ export default function App() {
           loading={loading}
           onShowcase={() => setShowcase((value) => !value)}
           showcase={showcase}
+          profile={profile}
+          theme={preferences.theme}
+          onToggleTheme={() =>
+            setPreferences((current) => ({
+              ...current,
+              theme: current.theme === 'dark' ? 'light' : 'dark',
+            }))
+          }
+          onOpenProfile={() => {
+            setView('profile');
+            setShowcase(false);
+          }}
         />
 
         {showcase ? (
@@ -416,6 +452,10 @@ export default function App() {
                   await refreshParcels();
                 }}
                 onNotify={setNotice}
+                profile={profile}
+                preferences={preferences}
+                onSaveProfile={setProfile}
+                onPreferencesChange={setPreferences}
               />
             )}
           </div>

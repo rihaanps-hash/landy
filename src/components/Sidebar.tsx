@@ -6,6 +6,7 @@ import {
   LayersIcon,
   NotebookIcon,
   ParcelIcon,
+  ProfileIcon,
   ReportIcon,
   SettingsIcon,
   SproutIcon,
@@ -18,6 +19,7 @@ interface Props {
 
 const items: { view: SidebarView; label: string; Icon: typeof DashboardIcon }[] = [
   { view: 'dashboard', label: 'Dashboard', Icon: DashboardIcon },
+  { view: 'profile', label: 'My profile', Icon: ProfileIcon },
   { view: 'parcels', label: 'My parcels', Icon: ParcelIcon },
   { view: 'layers', label: 'Layers', Icon: LayersIcon },
   { view: 'analysis', label: 'Analysis', Icon: AnalysisIcon },
