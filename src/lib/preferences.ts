@@ -52,7 +52,7 @@ export const AVATAR_COLORS = [
 export const FONT_LABELS: Record<FontChoice, string> = {
   jakarta: 'Plus Jakarta Sans',
   system: 'System UI',
-  serif: 'Source Serif',
+  serif: 'Classic Serif',
   mono: 'JetBrains Mono',
 };
 
