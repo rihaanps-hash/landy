@@ -10,7 +10,7 @@ from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
-from . import reports, service, store
+from . import admin, reports, service, store
 from . import sample as sample_data
 from .boundaries import load_boundaries
 from .config import settings
@@ -39,6 +39,20 @@ app = FastAPI(
     ),
     version="0.2.0",
 )
+
+@app.middleware("http")
+async def require_admin_key(request: Request, call_next):
+    supplied = request.headers.get(admin.HEADER, "")
+    if not admin.is_allowed(request.method, request.scope["path"], supplied, settings.admin_key):
+        return JSONResponse(
+            status_code=401,
+            content={
+                "error": "admin_key_required",
+                "detail": "This site is view-only for visitors. If it is yours, unlock editing in Settings.",
+            },
+        )
+    return await call_next(request)
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -110,6 +124,15 @@ def get_status() -> dict:
         else "local SQLite + local uploads"
     )
     return result
+
+
+@app.get("/api/admin/check")
+def check_admin(request: Request) -> dict:
+    supplied = request.headers.get(admin.HEADER, "")
+    return {
+        "required": bool(settings.admin_key),
+        "ok": admin.key_matches(supplied, settings.admin_key),
+    }
 
 
 @app.get("/api/boundaries")

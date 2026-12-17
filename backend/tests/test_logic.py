@@ -174,5 +174,37 @@ class CrossYearAndPinTests(unittest.TestCase):
         self.assertTrue(0 < lon < 2 or 8 < lon < 10 or lat < 2, (lon, lat))
 
 
+
+class AdminKeyTests(unittest.TestCase):
+    def test_nothing_changes_without_a_key(self):
+        from app.admin import is_allowed
+
+        self.assertTrue(is_allowed("DELETE", "/api/parcels/abc", "", ""))
+
+    def test_writes_need_the_right_key(self):
+        from app.admin import is_allowed
+
+        for method, path in (
+            ("POST", "/api/parcels"),
+            ("POST", "/api/parcels/import"),
+            ("PATCH", "/api/parcels/abc"),
+            ("DELETE", "/api/parcels/abc"),
+            ("POST", "/api/parcels/abc/photos"),
+            ("DELETE", "/api/notebook/abc"),
+            ("POST", "/api/restoration/abc/entries"),
+        ):
+            self.assertFalse(is_allowed(method, path, "", "secret"), (method, path))
+            self.assertFalse(is_allowed(method, path, "wrong", "secret"), (method, path))
+            self.assertTrue(is_allowed(method, path, "secret", "secret"), (method, path))
+
+    def test_visitors_can_still_view_and_analyze(self):
+        from app.admin import is_allowed
+
+        self.assertTrue(is_allowed("GET", "/api/parcels", "", "secret"))
+        self.assertTrue(is_allowed("POST", "/api/analyze", "", "secret"))
+        self.assertTrue(is_allowed("POST", "/api/reports/resolve", "", "secret"))
+        self.assertFalse(is_allowed("DELETE", "/api/analyze", "", "secret"))
+
+
 if __name__ == "__main__":
     unittest.main()

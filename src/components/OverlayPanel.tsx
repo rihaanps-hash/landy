@@ -16,6 +16,7 @@ import NotebookPanel from './NotebookPanel';
 import ReportsPanel from './ReportsPanel';
 import RestorationPanel from './RestorationPanel';
 import ProfilePanel from './ProfilePanel';
+import AdminAccess from './AdminAccess';
 import { CloseIcon } from './Icons';
 
 interface Props {
@@ -185,6 +186,7 @@ export default function OverlayPanel(props: Props) {
 
         {view === 'settings' && (
           <div className="settings-panel">
+            <AdminAccess onNotify={props.onNotify} />
             <div className={`setup-state ${props.status?.configured ? 'is-ready' : 'is-offline'}`}>
               <strong>{props.status?.configured ? 'Earth Engine connected' : 'Sample data mode'}</strong>
               <p>{props.status?.message || 'Checking local status…'}</p>

@@ -182,6 +182,7 @@ Set these environment variables in the Vercel project (Settings → Environment 
 | `EE_SERVICE_ACCOUNT` | Service-account email used by Earth Engine |
 | `EE_CREDENTIALS_JSON` | Full service-account JSON, stored as a Vercel secret |
 | `ALLOWED_ORIGINS` | Optional comma-separated origins if you use a separate frontend |
+| `LANDY_ADMIN_KEY` | Recommended for a public site. When set, creating, editing and deleting records needs this key (entered under Settings → Editing). Viewing and running analyses stay open |
 
 `VITE_API_URL` can be left unset on Vercel: the built frontend calls `/api` on the same origin.
 
