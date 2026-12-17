@@ -100,16 +100,43 @@ def analysis_scale(area_ha: float) -> int:
 
 
 def centroid_latlon(geometry: dict) -> tuple[float, float]:
-    """Approximate centre of the first ring, used only to place a map pin."""
-    gtype = geometry.get("type")
-    ring = (
-        geometry["coordinates"][0][0]
-        if gtype == "MultiPolygon"
-        else geometry["coordinates"][0]
-    )
-    points = [(float(point[0]), float(point[1])) for point in ring if len(point) >= 2]
-    if not points:
+    """Return (lon, lat) of a point inside the largest polygon of the geometry.
+
+    Used for the map pin and for point lookups (weather, soil). The first part of
+    a MultiPolygon can be a tiny sliver, and a concave shape's centroid can fall
+    outside it, so both cases are handled.
+    """
+    coords = geometry["coordinates"]
+    polygons = coords if geometry.get("type") == "MultiPolygon" else [coords]
+    polygon = max(polygons, key=lambda item: _ring_area_ha(item[0]))
+    rings = [
+        [(float(point[0]), float(point[1])) for point in ring if len(point) >= 2]
+        for ring in polygon
+    ]
+    outer = rings[0] if rings else []
+    if not outer:
         return (78.4867, 17.3850)  # Telangana approximate centre, map label only
-    lon = sum(point[0] for point in points) / len(points)
-    lat = sum(point[1] for point in points) / len(points)
+
+    # Area-weighted centroid, computed relative to the first point for precision.
+    x0, y0 = outer[0]
+    twice_area = cx = cy = 0.0
+    for (x1, y1), (x2, y2) in zip(outer, outer[1:] + outer[:1]):
+        ax, ay, bx, by = x1 - x0, y1 - y0, x2 - x0, y2 - y0
+        cross = ax * by - bx * ay
+        twice_area += cross
+        cx += (ax + bx) * cross
+        cy += (ay + by) * cross
+    lon = x0 + cx / (3 * twice_area) if twice_area else x0
+    lat = y0 + cy / (3 * twice_area) if twice_area else y0
+
+    crossings = sorted(
+        x1 + (lat - y1) * (x2 - x1) / (y2 - y1)
+        for ring in rings
+        for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1])
+        if (y1 > lat) != (y2 > lat)
+    )
+    spans = list(zip(crossings[0::2], crossings[1::2]))
+    if spans and not any(left < lon < right for left, right in spans):
+        left, right = max(spans, key=lambda span: span[1] - span[0])
+        lon = (left + right) / 2
     return round(lon, 5), round(lat, 5)

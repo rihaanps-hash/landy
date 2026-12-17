@@ -122,7 +122,7 @@ export default function MapPanel({
     const [lat, lon] = centroid(selectedArea.geometry);
     const latest = analysis?.measured.latest_observation?.date;
     const popupHtml = [
-      '<strong>Field Analytics Live</strong>',
+      `<strong>${latest ? 'Field analytics' : 'Selected area'}</strong>`,
       `<span>${escapeHtml(selectedArea.name)} · ${approximateAreaHa(selectedArea.geometry).toLocaleString(undefined, { maximumFractionDigits: 1 })} ha</span>`,
       latest
         ? `<span>Latest available clear observation: ${escapeHtml(formatDate(latest))}</span>`

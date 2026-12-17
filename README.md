@@ -32,8 +32,8 @@ a dated field notebook, photos, shareable incident reports and restoration track
   location, contact details, bio, units and avatar colour in the browser. The same panel switches
   between light and dark themes and four UI fonts. The dashboard greets the saved name.
 - **Weather panel** — shows the Open-Meteo current conditions and 5-day forecast attached to an
-  analysis, with a clearly labelled sample fallback so the panel is never blank. Forecast values are
-  not presented as field measurements.
+  analysis, and an empty state until one is available. Sample values appear only in sample mode.
+  Forecast values are not presented as field measurements.
 - **Resilient startup** — the HTML contains a visible LANDY loading panel before JavaScript runs, and
   a crash guard shows a readable error screen with reload and reset-preferences actions if rendering
   fails. Profile and appearance choices are stored only in the browser (`localStorage`).

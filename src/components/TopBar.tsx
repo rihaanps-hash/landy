@@ -1,5 +1,6 @@
-import type { EeStatus, SelectedArea } from '../types';
+import type { Analysis, EeStatus, SelectedArea } from '../types';
 import { centroid } from '../lib/geo';
+import { formatDate } from '../lib/format';
 import { firstName, initials, type Profile, type ThemeMode } from '../lib/preferences';
 import { FilterIcon, MoonIcon, SearchIcon, SunIcon } from './Icons';
 
@@ -13,6 +14,7 @@ interface Props {
   onEndDate: (value: string) => void;
   onAnalyze: () => void;
   status: EeStatus | null;
+  analysis: Analysis | null;
   selectedArea: SelectedArea | null;
   loading: boolean;
   onShowcase: () => void;
@@ -33,6 +35,7 @@ export default function TopBar({
   onEndDate,
   onAnalyze,
   status,
+  analysis,
   selectedArea,
   loading,
   onShowcase,
@@ -43,8 +46,26 @@ export default function TopBar({
   onOpenProfile,
 }: Props) {
   const coords = selectedArea ? centroid(selectedArea.geometry) : [17.385, 78.4867];
-  const synchronized = Boolean(status?.configured);
-  const modeLabel = synchronized ? 'SYNCHRONIZED' : status ? 'SAMPLE DATA' : 'CONNECTING';
+  const imageDate = analysis?.measured.latest_observation?.date;
+  let modeLabel = 'CONNECTING';
+  let detail = 'checking data service';
+  if (status && !status.configured) {
+    modeLabel = 'SAMPLE DATA';
+    detail = 'labelled sample fallback';
+  } else if (status && loading) {
+    modeLabel = 'ANALYZING';
+    detail = 'retrieving satellite data';
+  } else if (status && !analysis) {
+    modeLabel = 'NOT ANALYZED YET';
+    detail = selectedArea ? 'press Filter & analyze' : 'select an area';
+  } else if (status && imageDate) {
+    modeLabel = 'ANALYZED';
+    detail = `latest image ${formatDate(imageDate)}`;
+  } else if (status) {
+    modeLabel = 'NO CLEAR IMAGE';
+    detail = 'try another date range';
+  }
+  const synchronized = modeLabel === 'ANALYZED';
   return (
     <header className="topbar">
       <div className="brand">
@@ -111,7 +132,7 @@ export default function TopBar({
           <span className="sync-text">
             <strong>{modeLabel}</strong>
             <small>
-              {coords[0].toFixed(3)}°N, {coords[1].toFixed(3)}°E · {synchronized ? 'latest observation' : 'labelled sample fallback'}
+              {coords[0].toFixed(3)}°N, {coords[1].toFixed(3)}°E · {detail}
             </small>
           </span>
         </div>

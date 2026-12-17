@@ -56,8 +56,8 @@ class GeometryTests(unittest.TestCase):
         self.assertGreater(area, 9_000)
         self.assertLess(area, 14_000)
         lon, lat = geo.centroid_latlon(geometry)
-        self.assertAlmostEqual(lat, 17.34, places=2)
-        self.assertAlmostEqual(lon, 78.44, places=2)
+        self.assertAlmostEqual(lon, 78.45, places=3)
+        self.assertAlmostEqual(lat, 17.35, places=3)
 
     def test_invalid_geometry(self):
         with self.assertRaises(Exception):
@@ -128,6 +128,50 @@ class AnomalyTests(unittest.TestCase):
         self.assertEqual(result["level"], "insufficient")
         self.assertEqual(result["label"], "Insufficient data")
         self.assertIn("at least", result["explanation"])
+
+
+
+class CrossYearAndPinTests(unittest.TestCase):
+    def test_state_scan_across_new_year_uses_only_the_selected_season(self):
+        from datetime import date
+        from app.dates import compare_months
+
+        end = date(2025, 2, 28)
+        months = [m for m in compare_months(date(2024, 11, 1), end, 0) if m <= (2025, 2)]
+        self.assertEqual(months, [(2024, 11), (2024, 12), (2025, 1), (2025, 2)])
+
+    def test_district_scan_across_new_year_uses_one_earlier_season(self):
+        from datetime import date
+        from app.dates import compare_months
+
+        end = date(2025, 2, 28)
+        months = [m for m in compare_months(date(2024, 11, 1), end, 1) if m <= (2025, 2)]
+        self.assertEqual(
+            months,
+            [(2023, 11), (2023, 12), (2024, 1), (2024, 2),
+             (2024, 11), (2024, 12), (2025, 1), (2025, 2)],
+        )
+
+    def test_pin_uses_largest_polygon(self):
+        from app.geo import centroid_latlon
+
+        def square(x, y, size):
+            return [[x, y], [x + size, y], [x + size, y + size], [x, y + size], [x, y]]
+
+        geometry = {
+            "type": "MultiPolygon",
+            "coordinates": [[square(78.83, 19.75, 0.02)], [square(78, 16, 2)]],
+        }
+        lon, lat = centroid_latlon(geometry)
+        self.assertAlmostEqual(lon, 79.0, places=3)
+        self.assertAlmostEqual(lat, 17.0, places=3)
+
+    def test_pin_stays_inside_a_u_shaped_field(self):
+        from app.geo import centroid_latlon
+
+        ring = [[0, 0], [10, 0], [10, 10], [8, 10], [8, 2], [2, 2], [2, 10], [0, 10], [0, 0]]
+        lon, lat = centroid_latlon({"type": "Polygon", "coordinates": [ring]})
+        self.assertTrue(0 < lon < 2 or 8 < lon < 10 or lat < 2, (lon, lat))
 
 
 if __name__ == "__main__":

@@ -39,9 +39,12 @@ import TopBar from './components/TopBar';
 import WeatherIntelligence from './components/WeatherIntelligence';
 import { CubeIcon, LocateIcon, MinusIcon, PlusIcon } from './components/Icons';
 
-function defaultDates(): [string, string] {
-  const year = new Date().getFullYear() - 1;
-  return [`${year}-06-01`, `${year}-09-30`];
+// The most recent finished November–February season. June–September is monsoon in
+// Telangana, when clouds hide most Sentinel-2 scenes.
+function defaultDates(today = new Date()): [string, string] {
+  const endYear = today.getMonth() >= 2 ? today.getFullYear() : today.getFullYear() - 1;
+  const lastDay = new Date(Date.UTC(endYear, 2, 0)).getUTCDate();
+  return [`${endYear - 1}-11-01`, `${endYear}-02-${lastDay}`];
 }
 
 function readableError(error: unknown): string {
@@ -168,6 +171,7 @@ export default function App() {
   async function selectParcel(parcel: Parcel) {
     setSelectedParcel(parcel);
     setSelectedArea({ name: parcel.name, source: 'parcel', geometry: parcel.geometry });
+    setAnalysis(null);
     setLoading(true);
     setError(null);
     try {
@@ -257,6 +261,7 @@ export default function App() {
   function chooseSearchArea(area: SelectedArea, message: string) {
     setSelectedParcel(null);
     setSelectedArea(area);
+    setAnalysis(null);
     setNotice(message);
   }
 
@@ -340,6 +345,7 @@ export default function App() {
           onEndDate={setEndDate}
           onAnalyze={analyze}
           status={status}
+          analysis={analysis}
           selectedArea={selectedArea}
           loading={loading}
           onShowcase={() => setShowcase((value) => !value)}
@@ -384,11 +390,13 @@ export default function App() {
               onSelectArea={(area) => {
                 setSelectedParcel(null);
                 setSelectedArea(area);
+                setAnalysis(null);
                 setNotice(`${area.name} selected. Run an analysis to retrieve data.`);
               }}
               onClearArea={() => {
                 setSelectedParcel(null);
                 setSelectedArea(null);
+                setAnalysis(null);
                 setNotice('Area selection cleared.');
               }}
               analysis={analysis}
