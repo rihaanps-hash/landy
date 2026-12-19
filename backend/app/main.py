@@ -68,20 +68,16 @@ _boundary_cache: dict | None = None
 @app.on_event("startup")
 def startup() -> None:
     store.init_db()
-    if not store.list_parcels():
-        geometry = sample_data.sample_parcel_geometry()
+    for sample_parcel in sample_data.SAMPLE_PARCELS:
+        geometry = sample_data.sample_parcel_geometry(sample_parcel)
         lon, lat = centroid_latlon(geometry)
-        store.create_parcel(
-            "Sample parcel (Warangal)",
+        store.seed_parcel_once(
+            sample_parcel["id"],
+            sample_parcel["name"],
             geometry,
             approximate_area_ha(geometry),
             (lat, lon),
-            notes=(
-                "Clearly labelled sample parcel created so the app is usable before Earth "
-                "Engine setup. Edit or delete it at any time."
-            ),
-            source="sample",
-            parcel_id=sample_data.SAMPLE_PARCEL_ID,
+            sample_parcel["notes"],
         )
 
 

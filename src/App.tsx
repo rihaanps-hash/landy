@@ -122,6 +122,7 @@ export default function App() {
           });
         } else {
           const fallback =
+            parcelPayload.parcels.find((parcel) => parcel.id === 'sample-parcel-warangal') ||
             parcelPayload.parcels.find((parcel) => parcel.source === 'sample') ||
             parcelPayload.parcels[0] ||
             null;

@@ -206,5 +206,44 @@ class AdminKeyTests(unittest.TestCase):
         self.assertFalse(is_allowed("DELETE", "/api/analyze", "", "secret"))
 
 
+
+class SampleParcelTests(unittest.TestCase):
+    def test_every_sample_parcel_builds_labelled_sample_data(self):
+        from datetime import date
+        from app import sample
+
+        self.assertEqual(len(sample.SAMPLE_PARCELS), 4)
+        soils = set()
+        for parcel in sample.SAMPLE_PARCELS:
+            result = sample.build_sample_monitor(
+                sample.sample_parcel_geometry(parcel), date(2025, 11, 1), date(2026, 2, 28), parcel["name"]
+            )
+            self.assertTrue(result["sample"], parcel["name"])
+            current = [row for row in result["measured"]["records"] if row["is_current"]]
+            self.assertTrue(any(row["ndvi"] is not None for row in current), parcel["name"])
+            total = sum(item["fraction"] for item in result["landcover"]["classes"])
+            self.assertAlmostEqual(total, 1.0, places=2, msg=parcel["name"])
+            soils.add(str(result["soil"]["properties"]))
+        self.assertEqual(len(soils), 4)
+
+    def test_a_deleted_sample_parcel_stays_deleted(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from app import store
+        from app.config import settings
+
+        with tempfile.TemporaryDirectory() as folder:
+            with mock.patch.object(type(settings), "data_dir", Path(folder)), mock.patch.object(
+                store, "_INITIALISED", False
+            ):
+                args = ("seed-test", "Seed test", {"type": "Polygon", "coordinates": []}, 1.0, (1.0, 2.0), "")
+                store.seed_parcel_once(*args)
+                self.assertIn("seed-test", [item["id"] for item in store.list_parcels()])
+                store.delete_parcel("seed-test")
+                store.seed_parcel_once(*args)
+                self.assertNotIn("seed-test", [item["id"] for item in store.list_parcels()])
+
+
 if __name__ == "__main__":
     unittest.main()

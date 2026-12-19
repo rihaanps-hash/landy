@@ -114,7 +114,8 @@ npm run dev
 
 Open <http://127.0.0.1:5173/>. The frontend calls `VITE_API_URL` (default
 `http://localhost:8000`). Without Earth Engine credentials, `/api/status` reports sample mode and the
-dashboard loads the seeded sample parcel automatically.
+dashboard loads the Warangal sample parcel automatically. Sample parcels for Ludhiana (Punjab),
+Nashik (Maharashtra) and Mandya (Karnataka) are in **My parcels**.
 
 Useful checks:
 
