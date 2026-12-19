@@ -60,11 +60,17 @@ def compare_months(
     wanted = months_in_range(start, end)
     today = date.today()
     earliest = SENTINEL_START.year
+    first: tuple[int, int] | None = None
     if max_previous_years is not None:
-        earliest = max(earliest, start.year - max(0, max_previous_years))
+        # Count back from the first month of the season, not from January, so a
+        # range that crosses New Year does not pick up part of an older season.
+        first = (start.year - max(0, max_previous_years), start.month)
+        earliest = max(earliest, first[0])
     result: list[tuple[int, int]] = []
     for year in range(earliest, today.year + 1):
         for month in wanted:
+            if first is not None and (year, month) < first:
+                continue
             if date(year, month, 1) <= month_start(today.year, today.month):
                 result.append((year, month))
     return result

@@ -46,6 +46,100 @@ CLASS_NAMES = {
 }
 
 
+# Built-in example parcels. Boundaries are illustrative squares over farming
+# areas. ``profile`` holds rough, hand-written sample values for each region;
+# Warangal has none and keeps the original sample values.
+SAMPLE_PARCELS: list[dict] = [
+    {
+        "id": SAMPLE_PARCEL_ID,
+        "name": "Sample parcel (Warangal)",
+        "lon": 79.5940,
+        "lat": 17.9720,
+        "notes": (
+            "Clearly labelled sample parcel created so the app is usable before Earth "
+            "Engine setup. Edit or delete it at any time."
+        ),
+        "profile": None,
+    },
+    {
+        "id": "sample-parcel-ludhiana",
+        "name": "Sample parcel (Ludhiana, Punjab)",
+        "lon": 75.5200,
+        "lat": 30.7500,
+        "notes": "Example wheat and paddy area near Jagraon. The boundary is illustrative.",
+        "profile": {
+            "ndvi": [0.66, 0.74, 0.62, 0.29, 0.22, 0.27, 0.48, 0.71, 0.76, 0.43, 0.28, 0.47],
+            "rain": [24, 32, 26, 15, 19, 72, 214, 186, 101, 12, 6, 13],
+            "gap_months": (1, 7),
+            "composition": [(4, 0.86, 0.91), (6, 0.06, 0.88), (1, 0.04, 0.74), (7, 0.02, 0.6), (0, 0.01, 0.86), (2, 0.01, 0.55)],
+            "change": [("Built area", 0.05, 0.06), ("Trees", 0.05, 0.04)],
+            "story": "two vegetation peaks, paddy around September and wheat around February",
+            "temperature_c": 24.1,
+            "soil_moisture": 0.27,
+            "treecover": 0.04,
+            "soil": [7.9, 5.2, 55, 18],
+            "elevation_m": 247,
+            "slope_deg": 0.5,
+            "weather": {"temperature_c": 17.4, "humidity_pct": 71, "wind_kmh": 6.1, "uv_index": 3.4},
+            "daily": (20, 6),
+        },
+    },
+    {
+        "id": "sample-parcel-nashik",
+        "name": "Sample parcel (Nashik, Maharashtra)",
+        "lon": 73.8600,
+        "lat": 20.1750,
+        "notes": "Example grape-growing area near Dindori. The boundary is illustrative.",
+        "profile": {
+            "ndvi": [0.58, 0.51, 0.39, 0.27, 0.23, 0.34, 0.52, 0.69, 0.75, 0.71, 0.66, 0.63],
+            "rain": [2, 1, 4, 7, 21, 152, 318, 241, 156, 63, 19, 5],
+            "gap_months": (7,),
+            "composition": [(4, 0.62, 0.82), (5, 0.12, 0.61), (7, 0.10, 0.64), (1, 0.09, 0.77), (6, 0.04, 0.86), (0, 0.03, 0.9)],
+            "change": [("Cropland", 0.60, 0.62), ("Shrub and scrub", 0.14, 0.12)],
+            "story": "a long green season from August to January and a dry low in April and May",
+            "temperature_c": 25.0,
+            "soil_moisture": 0.24,
+            "treecover": 0.09,
+            "soil": [7.8, 6.5, 28, 45],
+            "elevation_m": 612,
+            "slope_deg": 2.5,
+            "weather": {"temperature_c": 23.6, "humidity_pct": 48, "wind_kmh": 8.3, "uv_index": 5.6},
+            "daily": (28, 12),
+        },
+    },
+    {
+        "id": "sample-parcel-mandya",
+        "name": "Sample parcel (Mandya, Karnataka)",
+        "lon": 76.8600,
+        "lat": 12.4900,
+        "notes": "Example irrigated sugarcane and paddy area near Mandya. The boundary is illustrative.",
+        "profile": {
+            "ndvi": [0.69, 0.62, 0.55, 0.49, 0.52, 0.57, 0.61, 0.67, 0.73, 0.78, 0.79, 0.75],
+            "rain": [3, 6, 14, 58, 121, 62, 59, 81, 136, 163, 54, 11],
+            "gap_months": (7,),
+            "composition": [(4, 0.74, 0.88), (1, 0.14, 0.83), (6, 0.05, 0.87), (0, 0.04, 0.91), (2, 0.03, 0.58)],
+            "change": [("Trees", 0.15, 0.14), ("Built area", 0.04, 0.05)],
+            "story": "vegetation that stays fairly high all year under irrigation, peaking around November",
+            "temperature_c": 24.8,
+            "soil_moisture": 0.31,
+            "treecover": 0.15,
+            "soil": [6.9, 9.1, 52, 26],
+            "elevation_m": 681,
+            "slope_deg": 1.5,
+            "weather": {"temperature_c": 24.2, "humidity_pct": 66, "wind_kmh": 7.5, "uv_index": 6.8},
+            "daily": (29, 16),
+        },
+    },
+]
+
+
+def _profile_for(lat: float, lon: float) -> dict | None:
+    for parcel in SAMPLE_PARCELS:
+        if abs(parcel["lat"] - lat) < 0.05 and abs(parcel["lon"] - lon) < 0.05:
+            return parcel["profile"]
+    return None
+
+
 def _months_back(end: date, count: int = 12) -> list[tuple[int, int]]:
     cursor = month_start(end.year, end.month)
     months: list[tuple[int, int]] = []
@@ -71,9 +165,10 @@ def _seasonal_rain(month: int) -> float:
     return round(8 + 210 * monsoon + winter, 1)
 
 
-def sample_parcel_geometry() -> dict:
-    """A small plausible parcel near Warangal, Telangana (about 17 ha)."""
-    lon, lat = 79.5940, 17.9720
+def sample_parcel_geometry(parcel: dict | None = None) -> dict:
+    """A small square for a built-in sample parcel (Warangal by default)."""
+    parcel = parcel or SAMPLE_PARCELS[0]
+    lon, lat = parcel["lon"], parcel["lat"]
     d = 0.0038
     ring = [
         [lon - d, lat - d],
@@ -96,18 +191,20 @@ def build_sample_monitor(
     area_ha = approximate_area_ha(geometry)
     lon, lat = centroid_latlon(geometry)
     months = _months_back(end, 12)
+    profile = _profile_for(lat, lon)
+    gap_months = profile["gap_months"] if profile else (4, 5)
 
     records: list[dict] = []
     for year, month in months:
         current = (start.year, start.month) <= (year, month) <= (end.year, end.month)
         # Introduce realistic clear-observation gaps in the hot pre-monsoon months.
-        if month in (4, 5) and (year, month) != (end.year, end.month):
+        if month in gap_months and (year, month) != (end.year, end.month):
             observations = 0
         else:
             observations = 2 + ((year + month) % 4)
-        ndvi = _seasonal_ndvi(month, year)
+        ndvi = profile["ndvi"][month - 1] if profile else _seasonal_ndvi(month, year)
         evi = round(ndvi * 0.85 + 0.02, 3)
-        rain = _seasonal_rain(month)
+        rain = float(profile["rain"][month - 1]) if profile else _seasonal_rain(month)
         if observations == 0:
             ndvi_value: float | None = None
             evi_value: float | None = None
@@ -174,6 +271,8 @@ def build_sample_monitor(
         (0, 0.04, 0.9),
         (5, 0.02, 0.55),
     ]
+    if profile:
+        composition = profile["composition"]
     classes = [
         {
             "code": code,
@@ -189,6 +288,17 @@ def build_sample_monitor(
         {"class_name": "Built area", "from_fraction": 0.05, "to_fraction": 0.06, "delta": 0.01, "area_ha": round(area_ha * 0.01, 2)},
         {"class_name": "Bare ground", "from_fraction": 0.06, "to_fraction": 0.07, "delta": 0.01, "area_ha": round(area_ha * 0.01, 2)},
     ]
+    if profile:
+        change = [
+            {
+                "class_name": name,
+                "from_fraction": before,
+                "to_fraction": after,
+                "delta": round(after - before, 4),
+                "area_ha": round(area_ha * (after - before), 2),
+            }
+            for name, before, after in profile["change"]
+        ]
     affected = sum(item["area_ha"] for item in change if item["delta"] > 0)
 
     signal_level = "watch" if affected > 0.2 else "low"
@@ -207,6 +317,20 @@ def build_sample_monitor(
         "change (tree cover down, built and bare ground up) forms a signal worth a field check. "
         "This is not a live measurement and not a confirmed incident."
     )
+
+    if profile:
+        explanation = (
+            f"SAMPLE DATA: the last 12 months show {profile['story']}. The values are "
+            "illustrative. This is not a live measurement and not a confirmed incident."
+        )
+
+    weather = (
+        {**profile["weather"], "precipitation_mm": 0.0}
+        if profile
+        else {"temperature_c": 28.1, "humidity_pct": 63, "wind_kmh": 9.4, "uv_index": 6.2, "precipitation_mm": 0.0}
+    )
+    tmax, tmin = profile["daily"] if profile else (30, 20)
+    soil_values = profile["soil"] if profile else [6.7, 8.4, 42, 28]
 
     data_quality = {
         "min_valid_fraction": 0.20,
@@ -320,14 +444,14 @@ def build_sample_monitor(
         "climate": {
             "available": True,
             "sample": True,
-            "temperature_c": 27.4,
-            "soil_moisture": 0.23,
+            "temperature_c": profile["temperature_c"] if profile else 27.4,
+            "soil_moisture": profile["soil_moisture"] if profile else 0.23,
             "note": "Sample ERA5-Land-style regional temperature and modelled soil-moisture context, not a parcel measurement.",
         },
         "forest": {
             "available": True,
             "sample": True,
-            "treecover_2000_fraction": 0.21,
+            "treecover_2000_fraction": profile["treecover"] if profile else 0.21,
             "loss_area_ha": 0.6,
             "loss_events": [{"year": end.year - 2, "area_ha": 0.4}, {"year": end.year - 1, "area_ha": 0.2}],
             "note": "Sample Hansen historical forest-loss context. Not a current land-cover map.",
@@ -344,18 +468,18 @@ def build_sample_monitor(
             "sample": True,
             "source": "soilgrids_sample",
             "properties": [
-                {"name": "pH (water)", "value": 6.7, "unit": "pH"},
-                {"name": "Organic carbon", "value": 8.4, "unit": "g/kg (sample)"},
-                {"name": "Sand", "value": 42, "unit": "% (sample)"},
-                {"name": "Clay", "value": 28, "unit": "% (sample)"},
+                {"name": "pH (water)", "value": soil_values[0], "unit": "pH"},
+                {"name": "Organic carbon", "value": soil_values[1], "unit": "g/kg (sample)"},
+                {"name": "Sand", "value": soil_values[2], "unit": "% (sample)"},
+                {"name": "Clay", "value": soil_values[3], "unit": "% (sample)"},
             ],
             "note": "Sample coarse modelled soil estimates. Upload a Soil Health Card or lab result for parcel-specific values.",
         },
         "terrain": {
             "available": True,
             "sample": True,
-            "elevation_m": 286,
-            "slope_deg": 1.8,
+            "elevation_m": profile["elevation_m"] if profile else 286,
+            "slope_deg": profile["slope_deg"] if profile else 1.8,
             "note": "Sample SRTM-style elevation and slope context.",
         },
         "forecast": {
@@ -363,15 +487,9 @@ def build_sample_monitor(
             "sample": True,
             "source": "Open-Meteo (sample)",
             "attribution": "Sample values. Live forecasts use Open-Meteo under its noncommercial-use terms.",
-            "current": {
-                "temperature_c": 28.1,
-                "humidity_pct": 63,
-                "wind_kmh": 9.4,
-                "uv_index": 6.2,
-                "precipitation_mm": 0.0,
-            },
+            "current": weather,
             "daily": [
-                {"date": f"{end.year}-{end.month:02d}-{day:02d}", "tmax": 30 + day % 3, "tmin": 20 + day % 2, "rain_mm": 0 if day % 3 else 4.2}
+                {"date": f"{end.year}-{end.month:02d}-{day:02d}", "tmax": tmax + day % 3, "tmin": tmin + day % 2, "rain_mm": 0 if day % 3 else 4.2}
                 for day in range(1, 6)
             ],
             "note": "Sample short-term forecast. A forecast is not an observation.",

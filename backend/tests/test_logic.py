@@ -56,8 +56,8 @@ class GeometryTests(unittest.TestCase):
         self.assertGreater(area, 9_000)
         self.assertLess(area, 14_000)
         lon, lat = geo.centroid_latlon(geometry)
-        self.assertAlmostEqual(lat, 17.34, places=2)
-        self.assertAlmostEqual(lon, 78.44, places=2)
+        self.assertAlmostEqual(lon, 78.45, places=3)
+        self.assertAlmostEqual(lat, 17.35, places=3)
 
     def test_invalid_geometry(self):
         with self.assertRaises(Exception):
@@ -128,6 +128,121 @@ class AnomalyTests(unittest.TestCase):
         self.assertEqual(result["level"], "insufficient")
         self.assertEqual(result["label"], "Insufficient data")
         self.assertIn("at least", result["explanation"])
+
+
+
+class CrossYearAndPinTests(unittest.TestCase):
+    def test_state_scan_across_new_year_uses_only_the_selected_season(self):
+        from datetime import date
+        from app.dates import compare_months
+
+        end = date(2025, 2, 28)
+        months = [m for m in compare_months(date(2024, 11, 1), end, 0) if m <= (2025, 2)]
+        self.assertEqual(months, [(2024, 11), (2024, 12), (2025, 1), (2025, 2)])
+
+    def test_district_scan_across_new_year_uses_one_earlier_season(self):
+        from datetime import date
+        from app.dates import compare_months
+
+        end = date(2025, 2, 28)
+        months = [m for m in compare_months(date(2024, 11, 1), end, 1) if m <= (2025, 2)]
+        self.assertEqual(
+            months,
+            [(2023, 11), (2023, 12), (2024, 1), (2024, 2),
+             (2024, 11), (2024, 12), (2025, 1), (2025, 2)],
+        )
+
+    def test_pin_uses_largest_polygon(self):
+        from app.geo import centroid_latlon
+
+        def square(x, y, size):
+            return [[x, y], [x + size, y], [x + size, y + size], [x, y + size], [x, y]]
+
+        geometry = {
+            "type": "MultiPolygon",
+            "coordinates": [[square(78.83, 19.75, 0.02)], [square(78, 16, 2)]],
+        }
+        lon, lat = centroid_latlon(geometry)
+        self.assertAlmostEqual(lon, 79.0, places=3)
+        self.assertAlmostEqual(lat, 17.0, places=3)
+
+    def test_pin_stays_inside_a_u_shaped_field(self):
+        from app.geo import centroid_latlon
+
+        ring = [[0, 0], [10, 0], [10, 10], [8, 10], [8, 2], [2, 2], [2, 10], [0, 10], [0, 0]]
+        lon, lat = centroid_latlon({"type": "Polygon", "coordinates": [ring]})
+        self.assertTrue(0 < lon < 2 or 8 < lon < 10 or lat < 2, (lon, lat))
+
+
+
+class AdminKeyTests(unittest.TestCase):
+    def test_nothing_changes_without_a_key(self):
+        from app.admin import is_allowed
+
+        self.assertTrue(is_allowed("DELETE", "/api/parcels/abc", "", ""))
+
+    def test_writes_need_the_right_key(self):
+        from app.admin import is_allowed
+
+        for method, path in (
+            ("POST", "/api/parcels"),
+            ("POST", "/api/parcels/import"),
+            ("PATCH", "/api/parcels/abc"),
+            ("DELETE", "/api/parcels/abc"),
+            ("POST", "/api/parcels/abc/photos"),
+            ("DELETE", "/api/notebook/abc"),
+            ("POST", "/api/restoration/abc/entries"),
+        ):
+            self.assertFalse(is_allowed(method, path, "", "secret"), (method, path))
+            self.assertFalse(is_allowed(method, path, "wrong", "secret"), (method, path))
+            self.assertTrue(is_allowed(method, path, "secret", "secret"), (method, path))
+
+    def test_visitors_can_still_view_and_analyze(self):
+        from app.admin import is_allowed
+
+        self.assertTrue(is_allowed("GET", "/api/parcels", "", "secret"))
+        self.assertTrue(is_allowed("POST", "/api/analyze", "", "secret"))
+        self.assertTrue(is_allowed("POST", "/api/reports/resolve", "", "secret"))
+        self.assertFalse(is_allowed("DELETE", "/api/analyze", "", "secret"))
+
+
+
+class SampleParcelTests(unittest.TestCase):
+    def test_every_sample_parcel_builds_labelled_sample_data(self):
+        from datetime import date
+        from app import sample
+
+        self.assertEqual(len(sample.SAMPLE_PARCELS), 4)
+        soils = set()
+        for parcel in sample.SAMPLE_PARCELS:
+            result = sample.build_sample_monitor(
+                sample.sample_parcel_geometry(parcel), date(2025, 11, 1), date(2026, 2, 28), parcel["name"]
+            )
+            self.assertTrue(result["sample"], parcel["name"])
+            current = [row for row in result["measured"]["records"] if row["is_current"]]
+            self.assertTrue(any(row["ndvi"] is not None for row in current), parcel["name"])
+            total = sum(item["fraction"] for item in result["landcover"]["classes"])
+            self.assertAlmostEqual(total, 1.0, places=2, msg=parcel["name"])
+            soils.add(str(result["soil"]["properties"]))
+        self.assertEqual(len(soils), 4)
+
+    def test_a_deleted_sample_parcel_stays_deleted(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from app import store
+        from app.config import settings
+
+        with tempfile.TemporaryDirectory() as folder:
+            with mock.patch.object(type(settings), "data_dir", Path(folder)), mock.patch.object(
+                store, "_INITIALISED", False
+            ):
+                args = ("seed-test", "Seed test", {"type": "Polygon", "coordinates": []}, 1.0, (1.0, 2.0), "")
+                store.seed_parcel_once(*args)
+                self.assertIn("seed-test", [item["id"] for item in store.list_parcels()])
+                store.delete_parcel("seed-test")
+                store.seed_parcel_once(*args)
+                self.assertNotIn("seed-test", [item["id"] for item in store.list_parcels()])
 
 
 if __name__ == "__main__":

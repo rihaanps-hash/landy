@@ -37,8 +37,9 @@ export default function BiomassTrend({ analysis }: { analysis: Analysis | null }
 
       {!hasValues ? (
         <p className="empty-state">
-          No clear observations in this period. Run an analysis over a longer window to see a
-          measured trend.
+          {analysis
+            ? 'No clear observations in this period. Try a longer or less cloudy date range.'
+            : 'Not analyzed yet. Press “Filter & analyze” to see the trend.'}
         </p>
       ) : (
         <>

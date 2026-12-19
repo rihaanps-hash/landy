@@ -32,8 +32,8 @@ a dated field notebook, photos, shareable incident reports and restoration track
   location, contact details, bio, units and avatar colour in the browser. The same panel switches
   between light and dark themes and four UI fonts. The dashboard greets the saved name.
 - **Weather panel** — shows the Open-Meteo current conditions and 5-day forecast attached to an
-  analysis, with a clearly labelled sample fallback so the panel is never blank. Forecast values are
-  not presented as field measurements.
+  analysis, and an empty state until one is available. Sample values appear only in sample mode.
+  Forecast values are not presented as field measurements.
 - **Resilient startup** — the HTML contains a visible LANDY loading panel before JavaScript runs, and
   a crash guard shows a readable error screen with reload and reset-preferences actions if rendering
   fails. Profile and appearance choices are stored only in the browser (`localStorage`).
@@ -114,7 +114,8 @@ npm run dev
 
 Open <http://127.0.0.1:5173/>. The frontend calls `VITE_API_URL` (default
 `http://localhost:8000`). Without Earth Engine credentials, `/api/status` reports sample mode and the
-dashboard loads the seeded sample parcel automatically.
+dashboard loads the Warangal sample parcel automatically. Sample parcels for Ludhiana (Punjab),
+Nashik (Maharashtra) and Mandya (Karnataka) are in **My parcels**.
 
 Useful checks:
 
@@ -182,6 +183,7 @@ Set these environment variables in the Vercel project (Settings → Environment 
 | `EE_SERVICE_ACCOUNT` | Service-account email used by Earth Engine |
 | `EE_CREDENTIALS_JSON` | Full service-account JSON, stored as a Vercel secret |
 | `ALLOWED_ORIGINS` | Optional comma-separated origins if you use a separate frontend |
+| `LANDY_ADMIN_KEY` | Recommended for a public site. When set, creating, editing and deleting records needs this key (entered under Settings → Editing). Viewing and running analyses stay open |
 
 `VITE_API_URL` can be left unset on Vercel: the built frontend calls `/api` on the same origin.
 

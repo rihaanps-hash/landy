@@ -75,6 +75,9 @@ class Settings:
     )
     max_upload_bytes: int = _env_int("MAX_UPLOAD_BYTES", 8_000_000)
 
+    # When set, creating, editing and deleting records requires this key.
+    admin_key: str = os.getenv("LANDY_ADMIN_KEY", "").strip()
+
     # Prototype thresholds. These are documented in the UI and are not
     # calibrated validation thresholds.
     min_valid_observations: int = _env_int("MIN_VALID_OBSERVATIONS", 6)

@@ -194,6 +194,30 @@ def create_parcel(
     return get_parcel(parcel_id)
 
 
+def seed_parcel_once(
+    parcel_id: str,
+    name: str,
+    geometry: dict,
+    area_ha: float,
+    centroid: tuple[float, float],
+    notes: str,
+) -> None:
+    """Add a built-in sample parcel once per database, so a deleted sample stays deleted."""
+    init_db()
+    lat, lon = centroid
+    timestamp = now_iso()
+    with connect() as connection:
+        connection.execute("CREATE TABLE IF NOT EXISTS seeded_parcels (id TEXT PRIMARY KEY)")
+        marked = connection.execute("INSERT OR IGNORE INTO seeded_parcels (id) VALUES (?)", (parcel_id,))
+        if marked.rowcount == 0:
+            return
+        connection.execute(
+            "INSERT OR IGNORE INTO parcels (id, name, geometry, area_ha, centroid_lat, centroid_lon, notes, source, created_at, updated_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, 'sample', ?, ?)",
+            (parcel_id, name, json.dumps(geometry), area_ha, lat, lon, notes, timestamp, timestamp),
+        )
+
+
 def list_parcels() -> list[dict]:
     init_db()
     with connect() as connection:
