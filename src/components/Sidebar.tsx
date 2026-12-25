@@ -1,4 +1,5 @@
 import type { SidebarView } from '../types';
+import { t, type FarmerText, type Language } from '../lib/i18n';
 import {
   AnalysisIcon,
   DashboardIcon,
@@ -14,40 +15,45 @@ import {
 
 interface Props {
   active: SidebarView;
+  language: Language;
   onSelect: (view: SidebarView) => void;
 }
 
-const items: { view: SidebarView; label: string; Icon: typeof DashboardIcon }[] = [
-  { view: 'dashboard', label: 'Dashboard', Icon: DashboardIcon },
-  { view: 'profile', label: 'My profile', Icon: ProfileIcon },
-  { view: 'parcels', label: 'My parcels', Icon: ParcelIcon },
-  { view: 'layers', label: 'Layers', Icon: LayersIcon },
-  { view: 'analysis', label: 'Analysis', Icon: AnalysisIcon },
-  { view: 'notebook', label: 'Field notebook', Icon: NotebookIcon },
-  { view: 'reports', label: 'Incident reports', Icon: ReportIcon },
-  { view: 'restoration', label: 'Restoration', Icon: SproutIcon },
-  { view: 'history', label: 'History', Icon: HistoryIcon },
-  { view: 'settings', label: 'Settings', Icon: SettingsIcon },
+const items: { view: SidebarView; label: FarmerText; Icon: typeof DashboardIcon }[] = [
+  { view: 'dashboard', label: 'navDashboard', Icon: DashboardIcon },
+  { view: 'profile', label: 'navProfile', Icon: ProfileIcon },
+  { view: 'parcels', label: 'navParcels', Icon: ParcelIcon },
+  { view: 'layers', label: 'navLayers', Icon: LayersIcon },
+  { view: 'analysis', label: 'navAnalysis', Icon: AnalysisIcon },
+  { view: 'notebook', label: 'navNotebook', Icon: NotebookIcon },
+  { view: 'reports', label: 'navReports', Icon: ReportIcon },
+  { view: 'restoration', label: 'navRestoration', Icon: SproutIcon },
+  { view: 'history', label: 'navHistory', Icon: HistoryIcon },
+  { view: 'settings', label: 'navSettings', Icon: SettingsIcon },
 ];
 
-export default function Sidebar({ active, onSelect }: Props) {
+export default function Sidebar({ active, language, onSelect }: Props) {
   return (
-    <nav className="sidebar" aria-label="Workspace navigation">
+    <nav className="sidebar" aria-label={t(language, 'navAriaLabel')}>
       <ul>
-        {items.map(({ view, label, Icon }) => (
-          <li key={view}>
-            <button
-              type="button"
-              className={`sidebar-button ${active === view ? 'is-active' : ''}`}
-              aria-label={label}
-              aria-current={active === view ? 'page' : undefined}
-              title={label}
-              onClick={() => onSelect(view)}
-            >
-              <Icon />
-            </button>
-          </li>
-        ))}
+        {items.map(({ view, label, Icon }) => {
+          const text = t(language, label);
+          return (
+            <li key={view}>
+              <button
+                type="button"
+                className={`sidebar-button ${active === view ? 'is-active' : ''}`}
+                aria-label={text}
+                aria-current={active === view ? 'page' : undefined}
+                title={text}
+                onClick={() => onSelect(view)}
+              >
+                <Icon />
+                <span className="sidebar-label">{text}</span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </nav>
   );

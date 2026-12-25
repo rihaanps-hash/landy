@@ -24,7 +24,7 @@ def _read_range(start_value: str, end_value: str) -> tuple[date, date]:
     return start, end
 
 
-def _apply_new_imagery(result: dict, parcel: dict | None, persist: bool) -> None:
+def _apply_new_imagery(result: dict, parcel: dict | None, persist: bool, owner_id: str | None = None) -> None:
     section = result.get("imagery") or {}
     latest_observation = (result.get("measured") or {}).get("latest_observation") or {}
     latest = section.get("latest_date") or latest_observation.get("date")
@@ -58,8 +58,11 @@ def _apply_new_imagery(result: dict, parcel: dict | None, persist: bool) -> None
         section["is_new_since"] = is_new
         section["previous_image_date"] = previous
 
-    if persist and parcel and latest:
-        store.touch_last_image(parcel["id"], latest)
+    if persist and parcel and latest and owner_id:
+        try:
+            store.touch_last_image(parcel["id"], owner_id, latest)
+        except Exception:
+            pass
 
 
 def analyze_area(
@@ -69,6 +72,7 @@ def analyze_area(
     area_name: str = "",
     parcel: dict | None = None,
     persist_new_image: bool = True,
+    owner_id: str | None = None,
 ) -> dict:
     """Run a live analysis when Earth Engine is ready, otherwise sample mode."""
     geometry = validate_geometry(geometry)
@@ -107,7 +111,7 @@ def analyze_area(
         result = sample.build_sample_monitor(geometry, start, end, area_name, last_seen)
 
     started = perf_counter()
-    _apply_new_imagery(result, parcel, persist=ee is not None and persist_new_image)
+    _apply_new_imagery(result, parcel, persist=ee is not None and persist_new_image, owner_id=owner_id)
     result["generated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     result["parcel_id"] = parcel.get("id") if parcel else None
     print(f"LANDY_TIMING service.finalize {perf_counter() - started:.1f}s", flush=True)
@@ -118,18 +122,22 @@ def monitor_parcel(
     parcel_id: str,
     start_value: str,
     end_value: str,
+    owner_id: str | None = None,
     persist_new_image: bool = True,
+    sample: bool = False,
 ) -> dict:
-    parcel = store.get_parcel(parcel_id)
+    parcel = store.get_sample_parcel(parcel_id) if sample else store.get_parcel(parcel_id, owner_id)
     result = analyze_area(
         parcel["geometry"],
         start_value,
         end_value,
         area_name=parcel["name"],
         parcel=parcel,
-        persist_new_image=persist_new_image,
+        persist_new_image=(persist_new_image and not sample),
+        owner_id=owner_id,
     )
-    result["parcel"] = store.get_parcel(parcel_id)
+    # refresh parcel (last_image_date may have changed)
+    result["parcel"] = store.get_sample_parcel(parcel_id) if sample else store.get_parcel(parcel_id, owner_id)
     return result
 
 

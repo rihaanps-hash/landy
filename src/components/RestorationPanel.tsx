@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 
 import { apiDelete, apiGet, apiPost, apiUpload, apiUrl } from '../api/client';
 import type { Parcel, PhotoRecord, RestorationAction, RestorationEntry } from '../types';
-import { formatDate } from '../lib/format';
+import { formatLocalDate, translateLabel } from '../lib/i18n';
+import { useLanguage } from '../lib/language';
 
 interface Props {
   parcel: Parcel | null;
@@ -24,6 +25,7 @@ function ActionCard({
   onNotify: (message: string) => void;
   onChanged: () => void;
 }) {
+  const { language, t: tr } = useLanguage();
   const [entryDate, setEntryDate] = useState(today());
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
@@ -31,7 +33,7 @@ function ActionCard({
 
   async function addEntry(file: File | null) {
     if (!note.trim() && !file) {
-      onNotify('Add a note or a photo for this restoration visit.');
+      onNotify(tr('addVisitNote'));
       return;
     }
     setSaving(true);
@@ -50,14 +52,14 @@ function ActionCard({
       }
       const entry = await apiPost<RestorationEntry>(`/api/restoration/${action.id}/entries`, {
         entryDate,
-        note: note.trim() || 'Restoration progress photo.',
+        note: note.trim() || tr('progressPhotoNote'),
         photoId,
       });
       setNote('');
       onChanged();
-      onNotify(`Restoration update saved${entry.photo_id ? ' with a photo' : ''}.`);
+      onNotify(`${tr('saveUpdate')} — ${tr('landCare')}${entry.photo_id ? ` · ${tr('fieldPhoto')}` : ''}.`);
     } catch (error) {
-      onNotify(error instanceof Error ? error.message : 'The restoration update could not be saved.');
+      onNotify(error instanceof Error ? error.message : tr('updateSaveFailed'));
     } finally {
       setUploading(false);
       setSaving(false);
@@ -65,13 +67,13 @@ function ActionCard({
   }
 
   async function removeAction() {
-    if (!window.confirm(`Delete the restoration action “${action.title}” and its updates?`)) return;
+    if (!window.confirm(`${tr('deleteFieldConfirm')} “${action.title}”?`)) return;
     try {
       await apiDelete(`/api/restoration/${action.id}`);
       onChanged();
-      onNotify('Restoration action removed.');
+      onNotify(tr('activityRemoved'));
     } catch (error) {
-      onNotify(error instanceof Error ? error.message : 'The restoration action could not be removed.');
+      onNotify(error instanceof Error ? error.message : tr('activityRemoveFailed'));
     }
   }
 
@@ -81,34 +83,34 @@ function ActionCard({
     <section className="feature-card">
       <div className="feature-head">
         <h3>{action.title}</h3>
-        <span className="chip">{action.action_type.replace(/_/g, ' ')}</span>
+        <span className="chip">{translateLabel(language, action.action_type)}</span>
       </div>
       <div className="feature-facts">
-        <div className="feature-fact"><span>Started</span><strong>{formatDate(action.start_date)}</strong></div>
-        <div className="feature-fact"><span>Target</span><strong>{action.target || '—'}</strong></div>
-        <div className="feature-fact"><span>Updates</span><strong>{action.entries.length}</strong></div>
-        <div className="feature-fact"><span>Status</span><strong>{action.status}</strong></div>
+        <div className="feature-fact"><span>{tr('started')}</span><strong>{formatLocalDate(action.start_date, language)}</strong></div>
+        <div className="feature-fact"><span>{tr('target')}</span><strong>{action.target || '—'}</strong></div>
+        <div className="feature-fact"><span>{tr('updates')}</span><strong>{action.entries.length}</strong></div>
+        <div className="feature-fact"><span>{tr('careStatusLabel')}</span><strong>{translateLabel(language, action.status)}</strong></div>
       </div>
       {action.notes && <p className="feature-note">{action.notes}</p>}
 
       <div className="timeline">
-        {action.entries.length === 0 && <p className="empty-state">No progress updates yet.</p>}
+        {action.entries.length === 0 && <p className="empty-state">{tr('noProgressYet')}</p>}
         {action.entries.map((entry) => {
           const photo = entry.photo_id ? photoById.get(entry.photo_id) : undefined;
           return (
             <div key={entry.id} className="timeline-item">
               <span className="timeline-dot" />
               <div>
-                <strong>{formatDate(entry.entry_date)}</strong>
+                <strong>{formatLocalDate(entry.entry_date, language)}</strong>
                 <p>{entry.note}</p>
-                {photo && <img className="timeline-photo" src={apiUrl(photo.url)} alt={photo.caption || 'Restoration progress'} />}
+                {photo && <img className="timeline-photo" src={apiUrl(photo.url)} alt={photo.caption || tr('progressPhotoNote')} />}
               </div>
             </div>
           );
         })}
       </div>
 
-      <label className="field-label">Add a dated update</label>
+      <label className="field-label">{tr('addUpdate')}</label>
       <div className="form-row">
         <input type="date" className="text-input date-input" value={entryDate} onChange={(event) => setEntryDate(event.target.value)} />
       </div>
@@ -117,11 +119,11 @@ function ActionCard({
         rows={2}
         value={note}
         onChange={(event) => setNote(event.target.value)}
-        placeholder="e.g. Watered 40 saplings; 36 healthy, 4 replaced."
+        placeholder={tr('carePlaceholder')}
       />
       <div className="form-row form-actions">
         <label className={`file-button ${uploading || saving ? 'is-disabled' : ''}`}>
-          {uploading ? 'Uploading…' : 'Attach photo'}
+          {uploading ? tr('uploading') : tr('attachPhoto')}
           <input
             type="file"
             accept="image/jpeg,image/png,image/webp"
@@ -133,15 +135,16 @@ function ActionCard({
           />
         </label>
         <button type="button" className="primary-button" onClick={() => void addEntry(null)} disabled={saving}>
-          {saving ? 'Saving…' : 'Save update'}
+          {saving ? tr('saving') : tr('saveUpdate')}
         </button>
-        <button type="button" className="text-button danger" onClick={() => void removeAction()}>Delete action</button>
+        <button type="button" className="text-button danger" onClick={() => void removeAction()}>{tr('deleteAction')}</button>
       </div>
     </section>
   );
 }
 
 export default function RestorationPanel({ parcel, onNotify }: Props) {
+  const { t: tr } = useLanguage();
   const [actions, setActions] = useState<RestorationAction[]>([]);
   const [photos, setPhotos] = useState<PhotoRecord[]>([]);
   const [title, setTitle] = useState('');
@@ -178,12 +181,12 @@ export default function RestorationPanel({ parcel, onNotify }: Props) {
   }, [parcel?.id, version]);
 
   if (!parcel) {
-    return <p className="empty-state">Select a saved parcel first, then record restoration work such as tree planting.</p>;
+    return <p className="empty-state">{tr('chooseFirst')}</p>;
   }
 
   async function createAction() {
     if (!title.trim()) {
-      onNotify('Give the restoration action a title.');
+      onNotify(tr('titleRequired'));
       return;
     }
     setSaving(true);
@@ -199,9 +202,9 @@ export default function RestorationPanel({ parcel, onNotify }: Props) {
       setTarget('');
       setNotes('');
       setVersion((value) => value + 1);
-      onNotify('Restoration action created. Add dated updates as the work progresses.');
+      onNotify(tr('activityAdded'));
     } catch (error) {
-      onNotify(error instanceof Error ? error.message : 'The restoration action could not be created.');
+      onNotify(error instanceof Error ? error.message : tr('activityCreateFailed'));
     } finally {
       setSaving(false);
     }
@@ -210,30 +213,27 @@ export default function RestorationPanel({ parcel, onNotify }: Props) {
   return (
     <div className="feature-stack">
       <section className="feature-card">
-        <div className="feature-head"><h3>{parcel.name} · restoration progress</h3></div>
-        <p className="feature-note">
-          Track tree planting, soil conservation or other restoration work with dated notes and photos.
-          Progress is user-recorded; satellite vegetation trends are shown separately on the dashboard.
-        </p>
+        <div className="feature-head"><h3>{parcel.name} · {tr('landCare')}</h3></div>
+        <p className="feature-note">{tr('careNote')} {tr('careDisclaimer')}</p>
         <div className="form-grid">
-          <label className="field-label">Action title
-            <input className="text-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Plant 100 native saplings" />
+          <label className="field-label">{tr('activityName')}
+            <input className="text-input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Plant 100 local saplings" />
           </label>
-          <label className="field-label">Start date
+          <label className="field-label">{tr('started')}
             <input type="date" className="text-input" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
           </label>
-          <label className="field-label">Target
-            <input className="text-input" value={target} onChange={(event) => setTarget(event.target.value)} placeholder="e.g. 100 saplings" />
+          <label className="field-label">{tr('target')}
+            <input className="text-input" value={target} onChange={(event) => setTarget(event.target.value)} placeholder={tr('targetPlaceholder')} />
           </label>
         </div>
-        <label className="field-label" htmlFor="restoration-notes">Notes</label>
+        <label className="field-label" htmlFor="restoration-notes">{tr('notesLabel')}</label>
         <textarea id="restoration-notes" className="text-input textarea" rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} />
         <button type="button" className="primary-button" onClick={() => void createAction()} disabled={saving}>
-          {saving ? 'Saving…' : 'Add restoration action'}
+          {saving ? tr('saving') : tr('addCareActivity')}
         </button>
       </section>
 
-      {actions.length === 0 && <p className="empty-state">No restoration actions recorded for this parcel yet.</p>}
+      {actions.length === 0 && <p className="empty-state">{tr('noCareYet')}</p>}
       {actions.map((action) => (
         <ActionCard
           key={action.id}

@@ -3,7 +3,8 @@ import L from 'leaflet';
 
 import type { Analysis, Boundaries, LayerName, SelectedArea } from '../types';
 import { approximateAreaHa, centroid } from '../lib/geo';
-import { formatDate } from '../lib/format';
+import { formatLocalDate, formatLocalNumber } from '../lib/i18n';
+import { useLanguage } from '../lib/language';
 import { CloseIcon } from './Icons';
 
 interface MapPanelProps {
@@ -33,6 +34,7 @@ export default function MapPanel({
   externalMapRef,
   onNotice,
 }: MapPanelProps) {
+  const { language, t: tr } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const contextRef = useRef<L.LayerGroup | null>(null);
@@ -122,12 +124,12 @@ export default function MapPanel({
     const [lat, lon] = centroid(selectedArea.geometry);
     const latest = analysis?.measured.latest_observation?.date;
     const popupHtml = [
-      `<strong>${latest ? 'Field analytics' : 'Selected area'}</strong>`,
-      `<span>${escapeHtml(selectedArea.name)} · ${approximateAreaHa(selectedArea.geometry).toLocaleString(undefined, { maximumFractionDigits: 1 })} ha</span>`,
+      `<strong>${escapeHtml(tr('mapPopupTitle'))}</strong>`,
+      `<span>${escapeHtml(selectedArea.name)} · ${escapeHtml(formatLocalNumber(language, approximateAreaHa(selectedArea.geometry), 1))} ${escapeHtml(tr('areaUnitShort'))}</span>`,
       latest
-        ? `<span>Latest available clear observation: ${escapeHtml(formatDate(latest))}</span>`
-        : '<span>No analysis yet — run an analysis to retrieve imagery.</span>',
-      '<small>Status reflects the latest available observation, not real-time imagery.</small>',
+        ? `<span>${escapeHtml(tr('latestClearPicture'))}: ${escapeHtml(formatLocalDate(latest, language))}</span>`
+        : `<span>${escapeHtml(tr('mapPopupNoAnalysis'))}</span>`,
+      `<small>${escapeHtml(tr('mapPopupNotLive'))}</small>`,
     ].join('<br/>');
 
     const marker = L.marker([lat, lon], {
@@ -141,7 +143,7 @@ export default function MapPanel({
       .bindPopup(popupHtml)
       .addTo(group);
     pinRef.current = marker;
-  }, [selectedArea, analysis]);
+  }, [selectedArea, analysis, language, tr]);
 
   useEffect(() => {
     const group = drawRef.current;
@@ -179,12 +181,12 @@ export default function MapPanel({
 
   function finishDrawing(): void {
     if (draft.length < 3) {
-      onNotice('Add at least three corners before finishing the area.');
+      onNotice(tr('needThreeCorners'));
       return;
     }
     const ring = [...draft, draft[0]];
     onSelectArea({
-      name: 'Drawn area',
+      name: tr('drawnArea'),
       source: 'drawn',
       geometry: { type: 'Polygon', coordinates: [ring] },
     });
@@ -198,13 +200,13 @@ export default function MapPanel({
   }
 
   return (
-    <section className="map-stage" aria-label="Satellite map workspace">
+    <section className="map-stage" aria-label={tr('mapStageLabel')}>
       <div ref={containerRef} className="map-canvas" />
       <div className="map-grid" aria-hidden="true" />
 
       <div className="map-toolbar">
         <label className="district-picker">
-          <span>District</span>
+          <span>{tr('district')}</span>
           <select
             value={selectedArea?.source === 'district' ? selectedArea.name : ''}
             disabled={!boundaries}
@@ -218,7 +220,7 @@ export default function MapPanel({
               });
             }}
           >
-            <option value="">{boundaries ? 'Select a district…' : 'Loading boundaries…'}</option>
+            <option value="">{boundaries ? tr('selectDistrictPrompt') : tr('loadingBoundaries')}</option>
             {boundaries?.districts.map((district) => (
               <option key={district.name} value={district.name}>{district.name}</option>
             ))}
@@ -232,26 +234,26 @@ export default function MapPanel({
             setDraft([]);
           }}
         >
-          {drawing ? 'Cancel drawing' : 'Draw area'}
+          {drawing ? tr('cancelDrawing') : tr('drawField')}
         </button>
         <button type="button" className="map-tool" onClick={onClearArea} disabled={!selectedArea}>
-          Clear area
+          {tr('clearSelection')}
         </button>
         <span className="map-tool-hint">
           {drawing
-            ? `Click the map to add corners (${draft.length} added)`
+            ? `${tr('addCorners')} (${draft.length})`
             : selectedArea
-              ? `${selectedArea.name} · ${approximateAreaHa(selectedArea.geometry).toLocaleString(undefined, { maximumFractionDigits: 1 })} ha`
-              : 'Select a district or draw an area'}
+              ? `${selectedArea.name} · ${formatLocalNumber(language, approximateAreaHa(selectedArea.geometry), 1)} ${tr('areaUnitShort')}`
+              : tr('mapHint')}
         </span>
       </div>
 
       {drawing && (
         <div className="draw-actions">
           <button type="button" className="primary-button" onClick={finishDrawing}>
-            Finish area
+            {tr('finishDrawing')}
           </button>
-          <button type="button" className="icon-button" aria-label="Cancel drawing" onClick={cancelDrawing}>
+          <button type="button" className="icon-button" aria-label={tr('cancelDrawing')} onClick={cancelDrawing}>
             <CloseIcon />
           </button>
         </div>

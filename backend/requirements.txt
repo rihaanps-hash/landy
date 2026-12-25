@@ -3,6 +3,7 @@ uvicorn[standard]>=0.27
 pydantic>=2.0
 python-multipart>=0.0.9
 python-dotenv>=1.0
+psycopg[binary]>=3.1
 
 # Optional live-data dependencies. Sample mode works without these.
 earthengine-api>=0.1.400

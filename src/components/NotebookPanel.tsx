@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 
 import { apiDelete, apiGet, apiPost, apiUpload, apiUrl } from '../api/client';
 import type { NotebookEntry, Parcel, PhotoRecord } from '../types';
-import { formatDate } from '../lib/format';
+import { formatLocalDate, translateLabel } from '../lib/i18n';
+import { useLanguage } from '../lib/language';
 
 interface Props {
   parcel: Parcel | null;
@@ -14,14 +15,15 @@ function today(): string {
 }
 
 const KINDS = [
-  { value: 'field_check', label: 'Field check' },
-  { value: 'alert_response', label: 'Alert follow-up' },
-  { value: 'restoration', label: 'Restoration visit' },
-  { value: 'soil', label: 'Soil sample' },
-  { value: 'other', label: 'Other' },
+  { value: 'field_check', key: 'kindVisited' as const },
+  { value: 'alert_response', key: 'kindSignal' as const },
+  { value: 'restoration', key: 'kindCareKind' as const },
+  { value: 'soil', key: 'kindSoilSample' as const },
+  { value: 'other', key: 'kindOther' as const },
 ];
 
 export default function NotebookPanel({ parcel, onNotify }: Props) {
+  const { language, t: tr } = useLanguage();
   const [entries, setEntries] = useState<NotebookEntry[]>([]);
   const [photos, setPhotos] = useState<PhotoRecord[]>([]);
   const [entryDate, setEntryDate] = useState(today());
@@ -59,12 +61,12 @@ export default function NotebookPanel({ parcel, onNotify }: Props) {
   }, [parcel?.id]);
 
   if (!parcel) {
-    return <p className="empty-state">Select a saved parcel first, then record field checks here.</p>;
+    return <p className="empty-state">{tr('chooseFirst')}</p>;
   }
 
   async function addEntry() {
     if (!note.trim()) {
-      onNotify('Write a note before saving the field check.');
+      onNotify(tr('writeNoteFirst'));
       return;
     }
     setSaving(true);
@@ -76,9 +78,9 @@ export default function NotebookPanel({ parcel, onNotify }: Props) {
       });
       setEntries((previous) => [entry, ...previous]);
       setNote('');
-      onNotify('Field check saved in the local notebook.');
+      onNotify(tr('fieldNoteSaved'));
     } catch (error) {
-      onNotify(error instanceof Error ? error.message : 'The field check could not be saved.');
+      onNotify(error instanceof Error ? error.message : tr('noteSaveFailed'));
     } finally {
       setSaving(false);
     }
@@ -96,9 +98,9 @@ export default function NotebookPanel({ parcel, onNotify }: Props) {
       const photo = await apiUpload<PhotoRecord>(`/api/parcels/${parcel!.id}/photos`, form);
       setPhotos((previous) => [photo, ...previous]);
       setCaption('');
-      onNotify('Photo stored locally for this parcel.');
+      onNotify(tr('photoSaved'));
     } catch (error) {
-      onNotify(error instanceof Error ? error.message : 'The photo could not be stored.');
+      onNotify(error instanceof Error ? error.message : tr('photoSaveFailed'));
     } finally {
       setUploading(false);
     }
@@ -108,9 +110,9 @@ export default function NotebookPanel({ parcel, onNotify }: Props) {
     try {
       await apiDelete(`/api/notebook/${entry.id}`);
       setEntries((previous) => previous.filter((item) => item.id !== entry.id));
-      onNotify('Field note removed.');
+      onNotify(tr('noteRemoved'));
     } catch (error) {
-      onNotify(error instanceof Error ? error.message : 'The note could not be removed.');
+      onNotify(error instanceof Error ? error.message : tr('noteRemoveFailed'));
     }
   }
 
@@ -118,48 +120,48 @@ export default function NotebookPanel({ parcel, onNotify }: Props) {
     try {
       await apiDelete(`/api/photos/${photo.id}`);
       setPhotos((previous) => previous.filter((item) => item.id !== photo.id));
-      onNotify('Photo removed.');
+      onNotify(tr('photoRemoved'));
     } catch (error) {
-      onNotify(error instanceof Error ? error.message : 'The photo could not be removed.');
+      onNotify(error instanceof Error ? error.message : tr('photoRemoveFailed'));
     }
   }
 
   return (
     <div className="feature-stack">
       <section className="feature-card">
-        <div className="feature-head"><h3>{parcel.name} · field notebook</h3></div>
+        <div className="feature-head"><h3>{parcel.name} · {tr('fieldNotes')}</h3></div>
         <div className="form-grid">
-          <label className="field-label">Visit date
+          <label className="field-label">{tr('visitDate')}
             <input type="date" className="text-input" value={entryDate} onChange={(event) => setEntryDate(event.target.value)} />
           </label>
-          <label className="field-label">Type
+          <label className="field-label">{tr('type')}
             <select className="text-input" value={kind} onChange={(event) => setKind(event.target.value)}>
-              {KINDS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+              {KINDS.map((item) => <option key={item.value} value={item.value}>{tr(item.key)}</option>)}
             </select>
           </label>
         </div>
-        <label className="field-label" htmlFor="field-note">What did you observe?</label>
+        <label className="field-label" htmlFor="field-note">{tr('noteText')}</label>
         <textarea
           id="field-note"
           className="text-input textarea"
           rows={4}
           value={note}
           onChange={(event) => setNote(event.target.value)}
-          placeholder="e.g. Walked the northern boundary. No new clearing seen. Two boundary stones moved."
+          placeholder={tr('notePlaceholder')}
         />
         <button type="button" className="primary-button" onClick={() => void addEntry()} disabled={saving}>
-          {saving ? 'Saving…' : 'Save field check'}
+          {saving ? tr('saving') : tr('saveFieldCheck')}
         </button>
       </section>
 
       <section className="feature-card">
-        <div className="feature-head"><h3>Dated photos</h3></div>
+        <div className="feature-head"><h3>{tr('datedPhotos')}</h3></div>
         <div className="form-row">
-          <input className="text-input" value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="Photo caption" />
+          <input className="text-input" value={caption} onChange={(event) => setCaption(event.target.value)} placeholder={tr('photoCaption')} />
           <input type="date" className="text-input date-input" value={photoDate} onChange={(event) => setPhotoDate(event.target.value)} />
         </div>
         <label className={`file-button ${uploading ? 'is-disabled' : ''}`}>
-          {uploading ? 'Uploading…' : 'Add a field photo'}
+          {uploading ? tr('uploading') : tr('addPhoto')}
           <input
             type="file"
             accept="image/jpeg,image/png,image/webp"
@@ -170,34 +172,35 @@ export default function NotebookPanel({ parcel, onNotify }: Props) {
             }}
           />
         </label>
+        {photos.length === 0 && <p className="empty-state">{tr('noPhotos')}</p>}
         {photos.length > 0 && (
           <div className="photo-grid">
             {photos.map((photo) => (
               <figure key={photo.id} className="photo-tile">
-                <img src={apiUrl(photo.url)} alt={photo.caption || 'Field photo'} />
+                <img src={apiUrl(photo.url)} alt={photo.caption || tr('fieldPhoto')} />
                 <figcaption>
-                  <strong>{formatDate(photo.taken_date)}</strong>
-                  <span>{photo.caption || photo.original_name || 'Field photo'}</span>
-                  <button type="button" className="text-button danger" onClick={() => void removePhoto(photo)}>Remove</button>
+                  <strong>{formatLocalDate(photo.taken_date, language)}</strong>
+                  <span>{photo.caption || photo.original_name || tr('fieldPhoto')}</span>
+                  <button type="button" className="text-button danger" onClick={() => void removePhoto(photo)}>{tr('remove')}</button>
                 </figcaption>
               </figure>
             ))}
           </div>
         )}
-        <p className="feature-note">Photos are stored by the configured backend (local disk, or temporary serverless storage). They are not uploaded to a third party.</p>
+        <p className="feature-note">{tr('photosStorageNote')}</p>
       </section>
 
       <section className="feature-card">
-        <div className="feature-head"><h3>Notebook history</h3></div>
-        {entries.length === 0 && <p className="empty-state">No field checks recorded for this parcel yet.</p>}
+        <div className="feature-head"><h3>{tr('notebookHistory')}</h3></div>
+        {entries.length === 0 && <p className="empty-state">{tr('noNotes')}</p>}
         <div className="timeline">
           {entries.map((entry) => (
             <div key={entry.id} className="timeline-item">
               <span className="timeline-dot" />
               <div>
-                <strong>{formatDate(entry.entry_date)} · {entry.kind.replace(/_/g, ' ')}</strong>
+                <strong>{formatLocalDate(entry.entry_date, language)} · {translateLabel(language, entry.kind)}</strong>
                 <p>{entry.note}</p>
-                <button type="button" className="text-button danger" onClick={() => void removeEntry(entry)}>Remove</button>
+                <button type="button" className="text-button danger" onClick={() => void removeEntry(entry)}>{tr('remove')}</button>
               </div>
             </div>
           ))}

@@ -196,12 +196,12 @@ def _affected_area(analysis: dict) -> float:
     return round(total, 2)
 
 
-def build_payload(parcel_id: str, title: str, analysis: dict) -> dict:
-    parcel = store.get_parcel(parcel_id)
-    notebook = store.list_notebook(parcel_id)
-    photos = store.list_photos(parcel_id)
-    soil = store.list_soil(parcel_id)
-    restoration = store.list_restoration(parcel_id)
+def build_payload(parcel_id: str, title: str, analysis: dict, owner_id: str) -> dict:
+    parcel = store.get_parcel(parcel_id, owner_id)
+    notebook = store.list_notebook(parcel_id, owner_id)
+    photos = store.list_photos(parcel_id, owner_id)
+    soil = store.list_soil(parcel_id, owner_id)
+    restoration = store.list_restoration(parcel_id, owner_id)
 
     latest = (analysis.get("imagery") or {}).get("latest_date") or (
         (analysis.get("measured") or {}).get("latest_observation") or {}
@@ -260,9 +260,9 @@ def build_payload(parcel_id: str, title: str, analysis: dict) -> dict:
     }
 
 
-def create_share(parcel_id: str, title: str, analysis: dict) -> dict:
-    payload = build_payload(parcel_id, title, analysis)
+def create_share(parcel_id: str, title: str, analysis: dict, owner_id: str) -> dict:
+    payload = build_payload(parcel_id, title, analysis, owner_id)
     token = encode_share_token(payload)
     if len(token) > MAX_SHARE_TOKEN:
         token = secrets.token_urlsafe(18)
-    return store.create_report(parcel_id, title, payload, token)
+    return store.create_report(owner_id, parcel_id, title, payload, token)

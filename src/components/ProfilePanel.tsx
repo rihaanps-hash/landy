@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FontChoice, Preferences, Profile } from '../lib/preferences';
 import { AVATAR_COLORS, DEFAULT_PROFILE, FONT_LABELS, initials } from '../lib/preferences';
+import { useLanguage } from '../lib/language';
 import { MoonIcon, PaletteIcon, ProfileIcon, SunIcon } from './Icons';
 
 interface Props {
@@ -25,6 +26,7 @@ export default function ProfilePanel({
   onPreferencesChange,
   onNotify,
 }: Props) {
+  const { t: tr } = useLanguage();
   const [draft, setDraft] = useState<Profile>(profile);
 
   function update<K extends keyof Profile>(key: K, value: Profile[K]) {
@@ -44,13 +46,13 @@ export default function ProfilePanel({
     };
     setDraft(cleaned);
     onSaveProfile(cleaned);
-    onNotify('Profile saved in this browser.');
+    onNotify(tr('profileSavedNote'));
   }
 
   function reset() {
     setDraft(DEFAULT_PROFILE);
     onSaveProfile(DEFAULT_PROFILE);
-    onNotify('Profile reset to the default field monitor.');
+    onNotify(tr('profileResetNote'));
   }
 
   return (
@@ -64,24 +66,23 @@ export default function ProfilePanel({
           {initials(draft.name)}
         </span>
         <div className="profile-hero-text">
-          <strong>{draft.name || 'Your profile'}</strong>
-          <span>{draft.role || 'Add a role'}</span>
+          <strong>{draft.name || tr('navProfile')}</strong>
+          <span>{draft.role || tr('roleLabel')}</span>
           <small>
-            {draft.organisation || 'Organisation'} · {draft.location || 'Location'}
+            {draft.organisation || tr('farmOrGroup')} · {draft.location || tr('districtOrPlace')}
           </small>
         </div>
-        <span className="chip">{draft.units === 'imperial' ? 'IMPERIAL' : 'METRIC'}</span>
+        <span className="chip">{draft.units === 'imperial' ? tr('imperialShort') : tr('metricShort')}</span>
       </section>
       <p className="profile-greeting">
         <ProfileIcon width={15} height={15} />
-        The dashboard greets you as <strong>{draft.name.split(/\s+/)[0] || 'there'}</strong>. These details stay in
-        this browser and are never sent to the backend.
+        {tr('welcome')}, <strong>{draft.name.split(/\s+/)[0] || '—'}</strong>. {tr('browserOnlyChip')}.
       </p>
 
-      <h3>Personal details</h3>
+      <h3>{tr('yourDetails')}</h3>
       <div className="profile-form">
         <label className="field-label">
-          Display name
+          {tr('displayName')}
           <input
             className="text-input"
             value={draft.name}
@@ -91,27 +92,27 @@ export default function ProfilePanel({
           />
         </label>
         <label className="field-label">
-          Role
+          {tr('roleLabel')}
           <input
             className="text-input"
             value={draft.role}
             maxLength={60}
-            placeholder="e.g. Remote sensing analyst"
+            placeholder="e.g. Farmer"
             onChange={(event) => update('role', event.target.value)}
           />
         </label>
         <label className="field-label">
-          Organisation or farm
+          {tr('farmOrGroup')}
           <input
             className="text-input"
             value={draft.organisation}
             maxLength={80}
-            placeholder="e.g. Telangana Forest Department"
+            placeholder="e.g. My farm"
             onChange={(event) => update('organisation', event.target.value)}
           />
         </label>
         <label className="field-label">
-          District or location
+          {tr('districtOrPlace')}
           <input
             className="text-input"
             value={draft.location}
@@ -121,7 +122,7 @@ export default function ProfilePanel({
           />
         </label>
         <label className="field-label">
-          Email (optional)
+          {tr('emailOptional')}
           <input
             className="text-input"
             type="email"
@@ -132,7 +133,7 @@ export default function ProfilePanel({
           />
         </label>
         <label className="field-label">
-          Phone (optional)
+          {tr('phoneOptional')}
           <input
             className="text-input"
             type="tel"
@@ -143,39 +144,39 @@ export default function ProfilePanel({
           />
         </label>
         <label className="field-label profile-form-wide">
-          Preferred units
+          {tr('preferredUnits')}
           <select
             className="text-input"
             value={draft.units}
             onChange={(event) => update('units', event.target.value as Profile['units'])}
           >
-            <option value="metric">Metric (hectares, °C, mm)</option>
-            <option value="imperial">Imperial (acres, °F, in)</option>
+            <option value="metric">{tr('metricOption')}</option>
+            <option value="imperial">{tr('imperialOption')}</option>
           </select>
         </label>
         <label className="field-label profile-form-wide">
-          Short bio
+          {tr('aboutYou')}
           <textarea
             className="text-input textarea"
             rows={3}
             maxLength={240}
             value={draft.bio}
-            placeholder="What you monitor and why"
+            placeholder={tr('aboutYou')}
             onChange={(event) => update('bio', event.target.value)}
           />
         </label>
       </div>
 
       <div className="profile-color-row">
-        <span className="field-label">Avatar colour</span>
-        <div className="color-swatches" role="group" aria-label="Avatar colour">
+        <span className="field-label">{tr('pictureColour')}</span>
+        <div className="color-swatches" role="group" aria-label={tr('pictureColour')}>
           {AVATAR_COLORS.map((color) => (
             <button
               type="button"
               key={color}
               className={`color-swatch ${draft.avatarColor === color ? 'is-active' : ''}`}
               style={{ background: color }}
-              aria-label={`Use avatar colour ${color}`}
+              aria-label={`${tr('pictureColour')} ${color}`}
               aria-pressed={draft.avatarColor === color}
               onClick={() => update('avatarColor', color)}
             />
@@ -185,41 +186,41 @@ export default function ProfilePanel({
 
       <div className="form-actions profile-actions">
         <button type="button" className="primary-button" onClick={save}>
-          Save profile
+          {tr('saveProfile')}
         </button>
         <button type="button" className="secondary-button" onClick={reset}>
-          Reset
+          {tr('resetProfile')}
         </button>
       </div>
 
       <section className="appearance-panel" aria-labelledby="appearance-title">
         <div className="feature-head">
           <h3 id="appearance-title">
-            <PaletteIcon width={15} height={15} /> Appearance
+            <PaletteIcon width={15} height={15} /> {tr('appearance')}
           </h3>
-          <span className="chip">BROWSER ONLY</span>
+          <span className="chip">{tr('browserOnlyChip')}</span>
         </div>
 
-        <span className="field-label">Theme</span>
-        <div className="segmented theme-segmented" role="group" aria-label="Theme">
+        <span className="field-label">{tr('themeLabel')}</span>
+        <div className="segmented theme-segmented" role="group" aria-label={tr('themeLabel')}>
           <button
             type="button"
             className={preferences.theme === 'light' ? 'is-active' : ''}
             onClick={() => onPreferencesChange({ ...preferences, theme: 'light' })}
           >
-            <SunIcon width={14} height={14} /> Light
+            <SunIcon width={14} height={14} /> {tr('lightTheme')}
           </button>
           <button
             type="button"
             className={preferences.theme === 'dark' ? 'is-active' : ''}
             onClick={() => onPreferencesChange({ ...preferences, theme: 'dark' })}
           >
-            <MoonIcon width={14} height={14} /> Dark
+            <MoonIcon width={14} height={14} /> {tr('darkTheme')}
           </button>
         </div>
 
-        <span className="field-label">Font</span>
-        <div className="font-options" role="group" aria-label="Font">
+        <span className="field-label">{tr('fontLabel')}</span>
+        <div className="font-options" role="group" aria-label={tr('fontLabel')}>
           {(Object.keys(FONT_LABELS) as FontChoice[]).map((font) => (
             <button
               type="button"
@@ -230,13 +231,11 @@ export default function ProfilePanel({
               onClick={() => onPreferencesChange({ ...preferences, font })}
             >
               <strong>{FONT_LABELS[font]}</strong>
-              <small>Monitor 2025 · NDVI 0.71 · 1,248 ha</small>
+              <small>{tr('fontSample')}</small>
             </button>
           ))}
         </div>
-        <p className="panel-footnote">
-          Theme and font are saved in this browser only. Choose the option that is most comfortable to read.
-        </p>
+        <p className="panel-footnote">{tr('appearanceNote')}</p>
       </section>
     </div>
   );

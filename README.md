@@ -25,9 +25,23 @@ a dated field notebook, photos, shareable incident reports and restoration track
   snapshot link that works across backend instances, and is labelled as a signal for investigation.
 - **Restoration tracking** — dated actions, targets, notes and photos for tree planting or other
   restoration work, with change over time.
-- **Sample mode** — when Earth Engine credentials are absent, the app stays usable with a clearly
-  labelled sample parcel and sample monitoring payload. Sample values are marked everywhere and no
-  satellite tiles are fabricated.
+- **Sample mode** — when Earth Engine credentials are absent, the app stays usable with clearly
+  labelled example fields and sample monitoring payload. Examples are read-only, are never added to
+  your own saved list, and sample values are marked everywhere; no satellite tiles are fabricated.
+- **Private per-user data (Phase 1)** — each browser signs in anonymously with Supabase and receives
+  its own user id. Parcels, notes, photos, soil records, reports and restoration actions are owned by
+  that user and checked on every API request; Supabase row-level security is a second layer. Shared
+  report links stay readable by anyone holding the link, read-only, and show only that report.
+- **Simple farmer view (Phase 2)** — opens by default with three big steps: choose your field, tap
+  **Check my land**, and read a plain-language result with the latest clear picture date, crop
+  greenness, ground cover change and rainfall. Example fields and sample data are clearly labelled,
+  and the result always says satellite images are only a clue, not proof. **More details** opens the
+  full workspace with maps, notes, photos, reports and restoration tracking.
+- **English, Hindi and Telugu (Phase 2)** — use the language buttons at the top of the simple view
+  (or the language selector in the full view) to switch anytime. The simple view and the navigation
+  labels are translated; the detailed technical panels remain in English for now.
+- **Mobile-friendly layout (Phase 2)** — large touch targets, readable text, a bottom navigation bar
+  in the full view, and stacked panels on narrow screens.
 - **Personal profile and appearance** — a profile panel stores a display name, role, organisation,
   location, contact details, bio, units and avatar colour in the browser. The same panel switches
   between light and dark themes and four UI fonts. The dashboard greets the saved name.
@@ -38,8 +52,8 @@ a dated field notebook, photos, shareable incident reports and restoration track
   a crash guard shows a readable error screen with reload and reset-preferences actions if rendering
   fails. Profile and appearance choices are stored only in the browser (`localStorage`).
 
-The interface keeps the existing LANDY glass-panel design. New capabilities appear through the
-existing sidebar and overlay patterns rather than a redesign.
+The simple farmer view is the default entry screen. **More details** keeps the existing LANDY
+glass-panel workspace and all of its sidebar and overlay features intact rather than replacing them.
 
 ## Project structure
 
@@ -54,7 +68,9 @@ landy/
       ee_client.py        # lazy Earth Engine init (ADC or service account)
       service.py          # live monitoring with labelled sample fallback
       monitoring.py       # orchestrates each dataset section
-      store.py            # SQLite records and local photo files
+      store.py            # Supabase Postgres / local SQLite records and local photo files
+      auth.py             # Supabase Bearer JWT verification (HS256 / JWKS)
+    ../supabase/rls.sql   # owner-only row-level security policies
       reports.py          # shareable report builder
       sample.py           # labelled sample monitoring payload
       sources.py          # dataset catalogue shown in the interface
@@ -113,9 +129,11 @@ npm run dev
 ```
 
 Open <http://127.0.0.1:5173/>. The frontend calls `VITE_API_URL` (default
-`http://localhost:8000`). Without Earth Engine credentials, `/api/status` reports sample mode and the
-dashboard loads the Warangal sample parcel automatically. Sample parcels for Ludhiana (Punjab),
-Nashik (Maharashtra) and Mandya (Karnataka) are in **My parcels**.
+`http://localhost:8000`). Without Supabase variables, local runs use a single local identity and
+SQLite. Without Earth Engine credentials, `/api/status` reports sample mode and the dashboard opens a
+clearly labelled read-only example field when you have no saved parcel of your own. Example fields
+for Warangal, Ludhiana, Nashik and Mandya appear under **My parcels → Example fields** and are never
+put in your own saved list.
 
 Useful checks:
 
@@ -182,8 +200,15 @@ Set these environment variables in the Vercel project (Settings → Environment 
 | `EE_PROJECT_ID` | Google Cloud project with the Earth Engine API enabled |
 | `EE_SERVICE_ACCOUNT` | Service-account email used by Earth Engine |
 | `EE_CREDENTIALS_JSON` | Full service-account JSON, stored as a Vercel secret |
+| `SUPABASE_URL` | Supabase project URL; also gives the browser the public URL and anon key via `/api/status` |
+| `SUPABASE_ANON_KEY` | Public Supabase anon key; table protection comes from RLS and backend checks |
+| `SUPABASE_DB_URL` | Transaction pooler connection (port 6543, SSL required) used by the backend |
+| `SUPABASE_JWT_SECRET` | HS256 signing secret used to verify Supabase anonymous sign-in tokens |
 | `ALLOWED_ORIGINS` | Optional comma-separated origins if you use a separate frontend |
-| `LANDY_ADMIN_KEY` | Recommended for a public site. When set, creating, editing and deleting records needs this key (entered under Settings → Editing). Viewing and running analyses stay open |
+| `LANDY_ADMIN_KEY` | Unused legacy setting. Leave unset; farmer access must not depend on it |
+
+After the first request creates the tables, run `supabase/rls.sql` once in the Supabase SQL editor.
+Anonymous sign-ins must be enabled in Supabase → Authentication → Providers.
 
 `VITE_API_URL` can be left unset on Vercel: the built frontend calls `/api` on the same origin.
 
@@ -199,14 +224,13 @@ shows an older build, hard-refresh once (`Ctrl + Shift + R` or `Cmd + Shift + R`
 
 ### Serverless persistence caveat
 
-Vercel functions have an ephemeral filesystem. On Vercel, LANDY stores SQLite and uploaded photos
-under `/tmp/landy`, so saved parcels, notebook entries and photos can disappear after a cold start or
-be split between instances. Shared report links are different: the report snapshot is compressed into
-the link itself, so a link created on one instance can be opened on another. Photos referenced by
-that report can still disappear with their instance. The app remains fully functional for demos and
-single-session use, but production use needs durable external storage (for example a hosted Postgres
-database and object storage) and a small storage adapter in `backend/app/store.py`. Set
-`LANDY_DATA_DIR` to a writable mounted path if you deploy on a host with persistent disk.
+With `SUPABASE_DB_URL` set, all tables (parcels, notebook, soil, photos metadata, shared reports and
+restoration) and seeded examples live in Supabase Postgres, and shared report snapshots are also
+compressed into the link itself so a link works across instances. Uploaded photo **files** are still
+written to the function's local disk (`/tmp/landy` on Vercel), so photo bytes can be lost on a cold
+start or differ between instances even though their records remain in Postgres. Durable photo storage
+(Supabase Storage or similar) is still needed before relying on uploads in production. Local runs
+and tests without Supabase variables keep SQLite under `backend/data`.
 
 ## Data and methods
 
@@ -263,7 +287,7 @@ fabricated imagery, fake live dates or risk classes.
 - Property ownership or cadastral determinations.
 - Agronomy advice or planting-date recommendations.
 - A real 3D terrain view (the 2D/3D control explains this).
-- Durable multi-user storage on serverless hosting without an external database and object store.
+- Durable photo-file storage on serverless hosting without an object store.
 
 ## Data source links
 

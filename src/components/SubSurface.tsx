@@ -1,3 +1,5 @@
+import { useLanguage } from '../lib/language';
+
 function SoilMetric({ label, note }: { label: string; note: string }) {
   return (
     <div className="soil-metric">
@@ -14,20 +16,18 @@ function SoilMetric({ label, note }: { label: string; note: string }) {
 }
 
 export default function SubSurface() {
+  const { t: tr } = useLanguage();
   return (
     <section className="glass-panel subsurface-panel" aria-labelledby="subsurface-title">
       <div className="panel-heading">
         <div>
-          <span className="eyebrow">Sub-surface analysis</span>
-          <h2 id="subsurface-title">Soil context</h2>
+          <span className="eyebrow">{tr('soilNutrientsTitle')}</span>
+          <h2 id="subsurface-title">{tr('soilCard')}</h2>
         </div>
       </div>
-      <SoilMetric label="Phosphorus Level" note="No soil nutrient dataset is configured" />
-      <SoilMetric label="Nitrogen Concentration" note="No soil nutrient dataset is configured" />
-      <p className="panel-footnote">
-        Values are intentionally blank. This prototype retrieves satellite reflectance and
-        rainfall only; it does not estimate soil nutrients.
-      </p>
+      <SoilMetric label={tr('phosphorus')} note={tr('noNutrientDataset')} />
+      <SoilMetric label={tr('nitrogen')} note={tr('noNutrientDataset')} />
+      <p className="panel-footnote">{tr('soilBlankNote')}</p>
     </section>
   );
 }

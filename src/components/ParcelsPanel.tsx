@@ -3,12 +3,16 @@ import { useEffect, useState } from 'react';
 import { apiDelete, apiGet, apiPatch, apiPost } from '../api/client';
 import type { Analysis, Parcel, SelectedArea, SoilEntry } from '../types';
 import { approximateAreaHa } from '../lib/geo';
-import { formatDate, formatNumber } from '../lib/format';
+import { formatLocalDate, formatLocalNumber, translateLabel } from '../lib/i18n';
+import { useLanguage } from '../lib/language';
 import MonitoringDetails from './MonitoringDetails';
 import { RefreshIcon } from './Icons';
 
 interface Props {
   parcels: Parcel[];
+  sampleParcels: Parcel[];
+  demoMode: boolean;
+  onToggleDemo: () => void;
   selectedParcel: Parcel | null;
   selectedArea: SelectedArea | null;
   analysis: Analysis | null;
@@ -22,6 +26,9 @@ interface Props {
 
 export default function ParcelsPanel({
   parcels,
+  sampleParcels,
+  demoMode,
+  onToggleDemo,
   selectedParcel,
   selectedArea,
   analysis,
@@ -32,6 +39,7 @@ export default function ParcelsPanel({
   onRefresh,
   onNotify,
 }: Props) {
+  const { language, t: tr } = useLanguage();
   const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
   const [importName, setImportName] = useState('');
@@ -40,6 +48,11 @@ export default function ParcelsPanel({
   const [savingNotes, setSavingNotes] = useState(false);
   const [soilEntries, setSoilEntries] = useState<SoilEntry[]>([]);
   const [soilSource, setSoilSource] = useState('Soil Health Card');
+  const SOIL_SOURCES = [
+    { value: 'Soil Health Card', key: 'soilSourceCard' as const },
+    { value: 'Laboratory result', key: 'soilSourceLab' as const },
+    { value: 'Farmer observation', key: 'soilSourceFarmer' as const },
+  ];
   const [soilDate, setSoilDate] = useState('');
   const [soilPh, setSoilPh] = useState('');
   const [soilCarbon, setSoilCarbon] = useState('');
@@ -73,12 +86,12 @@ export default function ParcelsPanel({
 
   async function saveCurrentArea() {
     if (!selectedArea) {
-      onNotify('Select or draw an area on the map first.');
+      onNotify(tr('chooseAreaFirst'));
       return;
     }
-    const label = name.trim() || (selectedArea.name === 'Drawn area' ? '' : selectedArea.name);
+    const label = name.trim() || (selectedArea.name === tr('drawnArea') ? '' : selectedArea.name);
     if (!label) {
-      onNotify('Give the parcel a name before saving.');
+      onNotify(tr('nameFieldFirst'));
       return;
     }
     setSaving(true);
@@ -103,9 +116,9 @@ export default function ParcelsPanel({
       });
       setImportName('');
       await onRefresh();
-      onNotify('Parcel imported. Select it from the list to check imagery.');
+      onNotify(tr('fieldAdded'));
     } catch (error) {
-      onNotify(error instanceof Error ? error.message : 'The parcel could not be imported.');
+      onNotify(error instanceof Error ? error.message : tr('fieldImportFailed'));
     } finally {
       setImporting(false);
     }
@@ -117,9 +130,9 @@ export default function ParcelsPanel({
     try {
       await apiPatch(`/api/parcels/${selectedParcel.id}`, { notes });
       await onRefresh();
-      onNotify('Parcel note saved.');
+      onNotify(tr('fieldNoteSaved'));
     } catch (error) {
-      onNotify(error instanceof Error ? error.message : 'The note could not be saved.');
+      onNotify(error instanceof Error ? error.message : tr('noteSaveFailedParcel'));
     } finally {
       setSavingNotes(false);
     }
@@ -134,7 +147,7 @@ export default function ParcelsPanel({
     if (soilP.trim()) values.phosphorus = soilP.trim();
     if (soilK.trim()) values.potassium = soilK.trim();
     if (Object.keys(values).length === 0) {
-      onNotify('Enter at least one soil value.');
+      onNotify(tr('enterSoilValue'));
       return;
     }
     setSoilSaving(true);
@@ -152,9 +165,9 @@ export default function ParcelsPanel({
       setSoilP('');
       setSoilK('');
       setSoilNotes('');
-      onNotify('Soil result recorded locally.');
+      onNotify(tr('soilResultSaved'));
     } catch (error) {
-      onNotify(error instanceof Error ? error.message : 'The soil result could not be saved.');
+      onNotify(error instanceof Error ? error.message : tr('soilSaveFailed'));
     } finally {
       setSoilSaving(false);
     }
@@ -164,9 +177,9 @@ export default function ParcelsPanel({
     try {
       await apiDelete(`/api/soil/${entry.id}`);
       setSoilEntries((previous) => previous.filter((item) => item.id !== entry.id));
-      onNotify('Soil record removed.');
+      onNotify(tr('soilRecordRemoved'));
     } catch (error) {
-      onNotify(error instanceof Error ? error.message : 'The soil record could not be removed.');
+      onNotify(error instanceof Error ? error.message : tr('soilRemoveFailed'));
     }
   }
 
@@ -174,36 +187,36 @@ export default function ParcelsPanel({
     <div className="feature-stack">
       <section className="feature-card">
         <div className="feature-head">
-          <h3>Saved parcels</h3>
-          <button type="button" className="ghost-button" onClick={() => onRefresh()} aria-label="Refresh parcels">
+          <h3>{tr('myFields')}</h3>
+          <button type="button" className="ghost-button" onClick={() => onRefresh()} aria-label={tr('refresh')}>
             <RefreshIcon width={16} height={16} />
           </button>
         </div>
-        {parcels.length === 0 && <p className="empty-state">No parcels saved yet. Draw an area on the map and save it below.</p>}
+        {parcels.length === 0 && <p className="empty-state">{tr('noFieldsSaved')}</p>}
         <div className="parcel-list">
           {parcels.map((parcel) => (
             <div key={parcel.id} className={`parcel-item ${selectedParcel?.id === parcel.id ? 'is-active' : ''}`}>
               <button type="button" className="parcel-main" onClick={() => onSelect(parcel)}>
                 <strong>{parcel.name}</strong>
                 <span>
-                  {formatNumber(parcel.area_ha, 1)} ha · {parcel.source} · latest image {formatDate(parcel.last_image_date)}
+                  {formatLocalNumber(language, parcel.area_ha, 1)} {tr('areaUnitShort')} · {parcel.source} · {tr('lastPicturePrefix')} {formatLocalDate(parcel.last_image_date, language)}
                 </span>
                 {parcel.notes && <small>{parcel.notes}</small>}
               </button>
               <div className="parcel-actions">
                 <button type="button" className="text-button" onClick={() => onSelect(parcel)} disabled={loading}>
-                  {loading && selectedParcel?.id === parcel.id ? 'Checking…' : 'Check imagery'}
+                  {loading && selectedParcel?.id === parcel.id ? tr('checking') : tr('checkField')}
                 </button>
                 <button
                   type="button"
                   className="text-button danger"
                   onClick={() => {
-                    if (window.confirm(`Delete “${parcel.name}” and its local notes, photos and reports?`)) {
+                    if (window.confirm(`${tr('deleteFieldConfirm')} “${parcel.name}”?`)) {
                       void onDelete(parcel);
                     }
                   }}
                 >
-                  Delete
+                  {tr('delete')}
                 </button>
               </div>
             </div>
@@ -212,38 +225,62 @@ export default function ParcelsPanel({
       </section>
 
       <section className="feature-card">
-        <div className="feature-head"><h3>Save the current map area</h3></div>
+        <div className="feature-head">
+          <h3>{tr('examples')}</h3>
+          <button type="button" className="ghost-button" onClick={onToggleDemo}>
+            {demoMode ? tr('exampleViewOn') : tr('exampleViewOff')}
+          </button>
+        </div>
+        <p className="feature-note">{tr('exampleNote')}</p>
+        {sampleParcels.length === 0 ? (
+          <p className="empty-state">{tr('dateUnavailable')}</p>
+        ) : (
+          <div className="parcel-list">
+            {sampleParcels.map((parcel) => (
+              <div key={parcel.id} className={`parcel-item ${selectedParcel?.id === parcel.id ? 'is-active' : ''}`}>
+                <button type="button" className="parcel-main" onClick={() => onSelect(parcel)}>
+                  <strong>{parcel.name} · {tr('sampleChip')}</strong>
+                  <span>{formatLocalNumber(language, parcel.area_ha, 1)} {tr('areaUnitShort')} · {tr('readOnly')}</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="feature-card">
+        <div className="feature-head"><h3>{tr('saveMapArea')}</h3></div>
         <p className="feature-note">
           {selectedArea
-            ? `${selectedArea.name} · ${formatNumber(approximateAreaHa(selectedArea.geometry), 1)} ha selected on the map.`
-            : 'Nothing is selected on the map.'}
+            ? `${selectedArea.name} · ${formatLocalNumber(language, approximateAreaHa(selectedArea.geometry), 1)} ${tr('areaUnitShort')}`
+            : tr('nothingSelected')}
         </p>
         <div className="form-row">
           <input
             className="text-input"
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder="Parcel name"
+            placeholder={tr('fieldName')}
             maxLength={120}
           />
           <button type="button" className="primary-button" onClick={saveCurrentArea} disabled={saving || !selectedArea}>
-            {saving ? 'Saving…' : 'Save parcel'}
+            {saving ? tr('saving') : tr('saveField')}
           </button>
         </div>
       </section>
 
       <section className="feature-card">
-        <div className="feature-head"><h3>Import GeoJSON or KML</h3></div>
+        <div className="feature-head"><h3>{tr('importFile')} (GeoJSON / KML)</h3></div>
         <div className="form-row">
           <input
             className="text-input"
             value={importName}
             onChange={(event) => setImportName(event.target.value)}
-            placeholder="Parcel name (optional)"
+            placeholder={`${tr('fieldName')} ${tr('optionalLabel')}`}
           />
         </div>
         <label className={`file-button ${importing ? 'is-disabled' : ''}`}>
-          {importing ? 'Importing…' : 'Choose polygon file'}
+          {importing ? tr('importing') : tr('choosePolygonFile')}
           <input
             type="file"
             accept=".geojson,.json,.kml,application/geo+json,application/vnd.google-earth.kml+xml"
@@ -254,29 +291,29 @@ export default function ParcelsPanel({
             }}
           />
         </label>
-        <p className="feature-note">Polygon and MultiPolygon only. The file stays on this device and is sent only to the local backend.</p>
+        <p className="feature-note">{tr('importNote')}</p>
       </section>
 
       {selectedParcel && (
         <section className="feature-card">
           <div className="feature-head">
             <h3>{selectedParcel.name}</h3>
-            {selectedParcel.source === 'sample' && <span className="chip">SAMPLE PARCEL</span>}
+            {selectedParcel.source === 'sample' && <span className="chip">{tr('sampleChip')}</span>}
           </div>
           <div className="feature-facts">
-            <div className="feature-fact"><span>Area</span><strong>{formatNumber(selectedParcel.area_ha, 1)} ha</strong></div>
-            <div className="feature-fact"><span>Last image</span><strong>{formatDate(selectedParcel.last_image_date)}</strong></div>
-            <div className="feature-fact"><span>Centre</span><strong>{selectedParcel.centroid.lat != null ? `${formatNumber(selectedParcel.centroid.lat, 4)}, ${formatNumber(selectedParcel.centroid.lon, 4)}` : '—'}</strong></div>
-            <div className="feature-fact"><span>Source</span><strong>{selectedParcel.source}</strong></div>
+            <div className="feature-fact"><span>{tr('area')}</span><strong>{formatLocalNumber(language, selectedParcel.area_ha, 1)} {tr('areaUnitShort')}</strong></div>
+            <div className="feature-fact"><span>{tr('lastPicture')}</span><strong>{formatLocalDate(selectedParcel.last_image_date, language)}</strong></div>
+            <div className="feature-fact"><span>{tr('centreShort')}</span><strong>{selectedParcel.centroid.lat != null ? `${formatLocalNumber(language, selectedParcel.centroid.lat, 4)}, ${formatLocalNumber(language, selectedParcel.centroid.lon, 4)}` : '—'}</strong></div>
+            <div className="feature-fact"><span>{tr('sourceShort')}</span><strong>{translateLabel(language, selectedParcel.source)}</strong></div>
           </div>
-          <label className="field-label" htmlFor="parcel-notes">Parcel notes</label>
+          <label className="field-label" htmlFor="parcel-notes">{tr('fieldNotesLabel')}</label>
           <textarea id="parcel-notes" className="text-input textarea" value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} />
           <div className="form-row form-actions">
             <button type="button" className="primary-button" onClick={() => void saveNotes()} disabled={savingNotes}>
-              {savingNotes ? 'Saving…' : 'Save note'}
+              {savingNotes ? tr('saving') : tr('save')}
             </button>
             <button type="button" className="ghost-button" onClick={() => onSelect(selectedParcel)} disabled={loading}>
-              {loading ? 'Checking…' : 'Check for new imagery'}
+              {loading ? tr('checking') : tr('checkNewPictures')}
             </button>
           </div>
         </section>
@@ -288,56 +325,54 @@ export default function ParcelsPanel({
 
       {selectedParcel && (
         <section className="feature-card">
-          <div className="feature-head"><h3>Soil Health Card / lab result</h3></div>
+          <div className="feature-head"><h3>{tr('soilCard')}</h3></div>
           {soilEntries.length > 0 ? (
             <div className="compact-list">
               {soilEntries.map((entry) => (
                 <div key={entry.id} className="compact-item">
                   <div>
-                    <strong>{entry.source} · {formatDate(entry.entry_date)}</strong>
+                    <strong>{entry.source} · {formatLocalDate(entry.entry_date, language)}</strong>
                     <span>
-                      {Object.entries(entry.values).map(([key, value]) => `${key}: ${String(value)}`).join(' · ') || 'No values'}
+                      {Object.entries(entry.values).map(([key, value]) => `${translateLabel(language, key)}: ${String(value)}`).join(' · ') || tr('noValues')}
                     </span>
                     {entry.notes && <small>{entry.notes}</small>}
                   </div>
-                  <button type="button" className="text-button danger" onClick={() => void removeSoil(entry)}>Remove</button>
+                  <button type="button" className="text-button danger" onClick={() => void removeSoil(entry)}>{tr('remove')}</button>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="empty-state">No Soil Health Card or lab result stored for this parcel.</p>
+            <p className="empty-state">{tr('noSoilYet')}</p>
           )}
           <div className="form-grid">
-            <label className="field-label">Source
+            <label className="field-label">{tr('soilSourceLabel')}
               <select className="text-input" value={soilSource} onChange={(event) => setSoilSource(event.target.value)}>
-                <option>Soil Health Card</option>
-                <option>Laboratory result</option>
-                <option>Farmer observation</option>
+                {SOIL_SOURCES.map((item) => <option key={item.value} value={item.value}>{tr(item.key)}</option>)}
               </select>
             </label>
-            <label className="field-label">Date
+            <label className="field-label">{tr('dateLabel')}
               <input type="date" className="text-input" value={soilDate} onChange={(event) => setSoilDate(event.target.value)} />
             </label>
-            <label className="field-label">pH
+            <label className="field-label">{tr('phLabel')}
               <input className="text-input" inputMode="decimal" value={soilPh} onChange={(event) => setSoilPh(event.target.value)} placeholder="e.g. 6.8" />
             </label>
-            <label className="field-label">Organic carbon
+            <label className="field-label">{tr('organicCarbon')}
               <input className="text-input" value={soilCarbon} onChange={(event) => setSoilCarbon(event.target.value)} placeholder="e.g. 0.42%" />
             </label>
-            <label className="field-label">Nitrogen
+            <label className="field-label">{tr('nitrogenShort')}
               <input className="text-input" value={soilN} onChange={(event) => setSoilN(event.target.value)} placeholder="e.g. low" />
             </label>
-            <label className="field-label">Phosphorus
+            <label className="field-label">{tr('phosphorusShort')}
               <input className="text-input" value={soilP} onChange={(event) => setSoilP(event.target.value)} placeholder="kg/ha" />
             </label>
-            <label className="field-label">Potassium
+            <label className="field-label">{tr('potassiumShort')}
               <input className="text-input" value={soilK} onChange={(event) => setSoilK(event.target.value)} placeholder="kg/ha" />
             </label>
           </div>
-          <label className="field-label" htmlFor="soil-notes">Notes</label>
+          <label className="field-label" htmlFor="soil-notes">{tr('notesLabel')}</label>
           <textarea id="soil-notes" className="text-input textarea" rows={2} value={soilNotes} onChange={(event) => setSoilNotes(event.target.value)} />
           <button type="button" className="primary-button" onClick={() => void addSoil()} disabled={soilSaving}>
-            {soilSaving ? 'Saving…' : 'Add soil result'}
+            {soilSaving ? tr('saving') : tr('addSoilResult')}
           </button>
         </section>
       )}

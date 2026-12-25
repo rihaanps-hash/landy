@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 
 import { apiDelete, apiGet, apiPost } from '../api/client';
 import type { Parcel, ReportSummary } from '../types';
-import { formatDate, formatNumber } from '../lib/format';
+import { formatLocalDate, formatLocalNumber } from '../lib/i18n';
+import { useLanguage } from '../lib/language';
 
 interface Props {
   parcel: Parcel | null;
@@ -14,6 +15,7 @@ function shareLink(token: string): string {
 }
 
 export default function ReportsPanel({ parcel, onNotify }: Props) {
+  const { language, t: tr } = useLanguage();
   const [reports, setReports] = useState<ReportSummary[]>([]);
   const [creating, setCreating] = useState(false);
   const [title, setTitle] = useState('');
@@ -37,7 +39,7 @@ export default function ReportsPanel({ parcel, onNotify }: Props) {
   }, [parcel?.id]);
 
   if (!parcel) {
-    return <p className="empty-state">Select a saved parcel first. Reports are built from that parcel's latest monitoring data.</p>;
+    return <p className="empty-state">{tr('chooseFirst')}</p>;
   }
 
   async function createReport() {
@@ -48,9 +50,9 @@ export default function ReportsPanel({ parcel, onNotify }: Props) {
       });
       setReports((previous) => [report, ...previous]);
       setTitle('');
-      onNotify('Report created. Use the share button to copy its link.');
+      onNotify(tr('reportCreated'));
     } catch (error) {
-      onNotify(error instanceof Error ? error.message : 'The report could not be created.');
+      onNotify(error instanceof Error ? error.message : tr('reportCreateFailed'));
     } finally {
       setCreating(false);
     }
@@ -60,7 +62,7 @@ export default function ReportsPanel({ parcel, onNotify }: Props) {
     const link = shareLink(token);
     try {
       await navigator.clipboard.writeText(link);
-      onNotify('Report link copied to the clipboard.');
+      onNotify(tr('linkCopied'));
     } catch {
       onNotify(link);
     }
@@ -70,57 +72,54 @@ export default function ReportsPanel({ parcel, onNotify }: Props) {
     try {
       await apiDelete(`/api/reports/${report.id}`);
       setReports((previous) => previous.filter((item) => item.id !== report.id));
-      onNotify('Report removed.');
+      onNotify(tr('reportRemoved'));
     } catch (error) {
-      onNotify(error instanceof Error ? error.message : 'The report could not be removed.');
+      onNotify(error instanceof Error ? error.message : tr('reportRemoveFailed'));
     }
   }
 
   return (
     <div className="feature-stack">
       <section className="feature-card">
-        <div className="feature-head"><h3>{parcel.name} · incident reports</h3></div>
-        <p className="feature-note">
-          A report combines the parcel boundary, latest available imagery dates, before/after imagery,
-          land-cover change, estimated affected area, confidence, field notes and photos.
-        </p>
-        <label className="field-label" htmlFor="report-title">Report title (optional)</label>
+        <div className="feature-head"><h3>{parcel.name} · {tr('fieldReports')}</h3></div>
+        <p className="feature-note">{tr('shareNote')}</p>
+        <label className="field-label" htmlFor="report-title">{tr('reportTitle')} {tr('optionalLabel')}</label>
         <input
           id="report-title"
           className="text-input"
           value={title}
           onChange={(event) => setTitle(event.target.value)}
-          placeholder={`${parcel.name} · land-monitoring report`}
+          placeholder={parcel.name}
         />
         <button type="button" className="primary-button" onClick={() => void createReport()} disabled={creating}>
-          {creating ? 'Building report…' : 'Create shareable report'}
+          {creating ? tr('buildingReport') : tr('createReport')}
         </button>
-        <p className="feature-note warning-text">Alerts are signals for investigation, never proof of illegal activity.</p>
+        <p className="feature-note warning-text">{tr('reportDisclaimer')}</p>
       </section>
 
       <section className="feature-card">
-        <div className="feature-head"><h3>Saved reports</h3></div>
-        {reports.length === 0 && <p className="empty-state">No reports have been created for this parcel yet.</p>}
+        <div className="feature-head"><h3>{tr('savedReports')}</h3></div>
+        {reports.length === 0 && <p className="empty-state">{tr('noReports')}</p>}
         <div className="compact-list">
           {reports.map((report) => (
             <div key={report.id} className="compact-item">
               <div>
                 <strong>{report.title}</strong>
                 <span>
-                  {formatDate(report.created_at)} · {formatNumber(report.payload.estimated_affected_area_ha, 2)} ha estimated affected
-                  {report.payload.sample ? ' · SAMPLE' : ''}
+                  {formatLocalDate(report.created_at, language)} · {formatLocalNumber(language, report.payload.estimated_affected_area_ha, 2)} {tr('areaUnitShort')}
+                  {report.payload.sample ? ` · ${tr('sampleChip')}` : ''}
                 </span>
-                <small>{report.payload.observation.latest_image_date ? `Latest image ${formatDate(report.payload.observation.latest_image_date)}` : 'No clear image date'}</small>
+                <small>{report.payload.observation.latest_image_date ? `${tr('lastPicturePrefix')} ${formatLocalDate(report.payload.observation.latest_image_date, language)}` : tr('noClearImage')}</small>
               </div>
               <div className="parcel-actions">
-                <button type="button" className="text-button" onClick={() => void copyLink(report.token)}>Copy link</button>
-                <button type="button" className="text-button" onClick={() => { window.location.hash = `report/${report.token}`; }}>Open</button>
-                <button type="button" className="text-button danger" onClick={() => void removeReport(report)}>Delete</button>
+                <button type="button" className="text-button" onClick={() => void copyLink(report.token)}>{tr('copyLink')}</button>
+                <button type="button" className="text-button" onClick={() => { window.location.hash = `report/${report.token}`; }}>{tr('open')}</button>
+                <button type="button" className="text-button danger" onClick={() => void removeReport(report)}>{tr('delete')}</button>
               </div>
             </div>
           ))}
         </div>
-        <p className="feature-note">Each link carries a saved snapshot, so it keeps working across backend instances. Field photos stay on this backend and may be unavailable later.</p>
+        <p className="feature-note">{tr('reportLinksNote')}</p>
       </section>
     </div>
   );

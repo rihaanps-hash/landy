@@ -3,6 +3,7 @@ fastapi>=0.117,<1
 pydantic>=2.0
 python-multipart>=0.0.9
 python-dotenv>=1.0
+psycopg[binary]>=3.1
 
 # Live Earth Engine data and the optional experimental anomaly model.
 earthengine-api>=0.1.400

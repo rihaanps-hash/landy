@@ -75,6 +75,15 @@ class Settings:
     )
     max_upload_bytes: int = _env_int("MAX_UPLOAD_BYTES", 8_000_000)
 
+    # Supabase / Postgres. When SUPABASE_DB_URL is set, the backend uses
+    # Postgres (Supabase transaction pooler, port 6543) instead of local SQLite.
+    # SUPABASE_JWT_SECRET is used to verify HS256 access tokens. SUPABASE_URL is
+    # used for issuer/JWKS checks and is also safe to expose to the frontend.
+    supabase_url: str = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+    supabase_anon_key: str = os.getenv("SUPABASE_ANON_KEY", "").strip()
+    supabase_db_url: str = os.getenv("SUPABASE_DB_URL", "").strip()
+    supabase_jwt_secret: str = os.getenv("SUPABASE_JWT_SECRET", "").strip()
+
     # When set, creating, editing and deleting records requires this key.
     admin_key: str = os.getenv("LANDY_ADMIN_KEY", "").strip()
 
@@ -116,6 +125,26 @@ class Settings:
     @property
     def db_path(self) -> Path:
         return self.data_dir / "landy.db"
+
+    @property
+    def postgres_configured(self) -> bool:
+        return bool(self.supabase_db_url)
+
+    @property
+    def auth_configured(self) -> bool:
+        return bool(self.supabase_jwt_secret or self.supabase_url)
+
+    @property
+    def supabase_issuer(self) -> str:
+        if not self.supabase_url:
+            return ""
+        return f"{self.supabase_url}/auth/v1"
+
+    @property
+    def supabase_jwks_url(self) -> str:
+        if not self.supabase_url:
+            return ""
+        return f"{self.supabase_url}/auth/v1/.well-known/jwks.json"
 
 
 settings = Settings()

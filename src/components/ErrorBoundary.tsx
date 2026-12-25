@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { detectLanguage, t } from '../lib/i18n';
 
 interface Props {
   children: ReactNode;
@@ -35,22 +36,20 @@ export default class ErrorBoundary extends Component<Props, State> {
 
   render(): ReactNode {
     if (!this.state.error) return this.props.children;
+    const lang = detectLanguage();
     return (
       <div className="app-crash" role="alert">
         <div className="app-crash-card">
-          <span className="eyebrow">LANDY could not start</span>
-          <h1>The workspace hit an unexpected error.</h1>
-          <p>
-            Reload the page first. If it keeps happening, clear the saved profile and appearance
-            settings below — they live only in this browser.
-          </p>
-          <pre>{this.state.error.message || 'Unknown error'}</pre>
+          <span className="eyebrow">{t(lang, 'crashEyebrow')}</span>
+          <h1>{t(lang, 'crashHeading')}</h1>
+          <p>{t(lang, 'crashHelp')}</p>
+          <pre>{this.state.error.message || t(lang, 'unknownError')}</pre>
           <div className="app-crash-actions">
             <button type="button" className="primary-button" onClick={this.reload}>
-              Reload page
+              {t(lang, 'reloadPage')}
             </button>
             <button type="button" className="secondary-button" onClick={this.resetPreferences}>
-              Reset saved preferences
+              {t(lang, 'resetSavedSettings')}
             </button>
           </div>
         </div>

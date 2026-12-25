@@ -15,6 +15,10 @@ export interface EeStatus {
   mode?: 'live' | 'sample';
   sample_data?: boolean;
   storage?: string;
+  auth?: 'supabase' | 'local';
+  auth_required?: boolean;
+  supabase_url?: string;
+  supabase_anon_key?: string;
 }
 
 export interface District {
